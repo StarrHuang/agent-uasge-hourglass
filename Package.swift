@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "CodexReset",
+    name: "Agent 沙漏-Usage & reset bar",
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "ResetCore", targets: ["ResetCore"]),

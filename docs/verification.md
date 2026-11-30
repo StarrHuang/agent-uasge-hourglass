@@ -17,6 +17,7 @@ Run the suite on macOS:
 ./scripts/test-menu.sh
 ./scripts/test-quota-flow.sh
 ./scripts/test-localization.sh
+./scripts/test-subscriptions.sh
 ```
 
 Build the app with `./scripts/build-app.sh`. For a release package, use `./scripts/build-app.sh --universal` followed by `./scripts/package-release.sh`; the packaging script checks the signature and both CPU architectures.
@@ -28,7 +29,7 @@ For v0.18.0 presentation checks, use synthetic snapshots to confirm that the mai
 After building, render deterministic native UI proofs to temporary paths with the app's synthetic `--presentation-proof` mode:
 
 ```sh
-app='dist/Codex Jet.app/Contents/MacOS/CodexReset'
+app='dist/Agent 沙漏-Usage & reset bar.app/Contents/MacOS/CodexReset'
 "$app" --presentation-proof /tmp/codexjet-dashboard.png --proof-state balanced
 "$app" --presentation-proof /tmp/codexjet-popover.png --proof-state balanced --popover
 "$app" --presentation-proof /tmp/codexjet-menu-label.png --proof-state balanced --menu-label --light

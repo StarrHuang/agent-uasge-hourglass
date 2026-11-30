@@ -8,3 +8,6 @@ artifacts/*.png
 **/auth.json
 *.pem
 *.p12
+
+# Public loopback TLS certificate shipped by Antigravity.
+!Sources/ResetApp/Resources/antigravity-local.pem

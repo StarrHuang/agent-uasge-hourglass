@@ -27,7 +27,7 @@ struct QuotaLogo: View {
         renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
         let image = renderer.nsImage!
         image.isTemplate = light == .unknown
-        image.accessibilityDescription = "Codex Jet"
+        image.accessibilityDescription = "Agent 沙漏-Usage & reset bar"
         return image
     }
 }
@@ -43,8 +43,8 @@ struct QuotaMenuLabel: View {
                 .renderingMode(model.menuRunwayLight == .unknown ? .template : .original)
         }
         .labelStyle(.titleAndIcon)
-        .help("Codex Jet\n" + model.menuBarHelp)
+        .help("Agent 沙漏-Usage & reset bar\n" + model.menuBarHelp)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Codex Jet, " + model.menuBarHelp)
+        .accessibilityLabel("Agent 沙漏-Usage & reset bar, " + model.menuBarHelp)
     }
 }

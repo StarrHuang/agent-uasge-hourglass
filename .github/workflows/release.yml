@@ -1,4 +1,4 @@
-name: Test and publish Codex Jet
+name: Test and publish Agent Hourglass
 on:
   push:
     branches: [main]
@@ -34,6 +34,7 @@ jobs:
           ./scripts/test-menu.sh
           ./scripts/test-quota-flow.sh
           ./scripts/test-localization.sh
+          ./scripts/test-subscriptions.sh
       - name: Build native app
         if: "!startsWith(github.ref, 'refs/tags/')"
         run: ./scripts/build-app.sh
@@ -43,11 +44,16 @@ jobs:
       - name: Package signed app
         if: startsWith(github.ref, 'refs/tags/')
         run: ./scripts/package-release.sh
+      - name: Test installation from the release archive
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          ./scripts/install.sh --archive dist/AgentHourglass-macOS-universal.zip --destination "$RUNNER_TEMP/hourglass-install" --no-launch
+          codesign --verify --deep --strict "$RUNNER_TEMP/hourglass-install/Agent 沙漏-Usage & reset bar.app"
       - name: Publish public release
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" \
-            dist/CodexJet-macOS-universal.zip dist/SHA256SUMS \
-            --title "Codex Jet $GITHUB_REF_NAME" --notes-file docs/release-notes.md --latest
+            dist/AgentHourglass-macOS-universal.zip dist/SHA256SUMS \
+            --title "Agent 沙漏-Usage & reset bar $GITHUB_REF_NAME" --notes-file docs/release-notes.md --latest

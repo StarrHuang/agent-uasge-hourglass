@@ -16,6 +16,12 @@ final class ResetNotificationController: NSObject, ObservableObject, UNUserNotif
     @Published private(set) var delivery = L("等待即将到来的重置")
     @Published private(set) var error: String?
     @Published private(set) var active: ResetReminder?
+    @Published var antigravityNotificationsEnabled: Bool {
+        didSet {
+            defaults.set(antigravityNotificationsEnabled, forKey: "antigravityNotificationsEnabled")
+            if !antigravityNotificationsEnabled { clearAntigravityAlert() }
+        }
+    }
     var openDashboard: (() -> Void)?
     private let defaults: UserDefaults
     private var ledger: ResetReminderLedger
@@ -26,10 +32,12 @@ final class ResetNotificationController: NSObject, ObservableObject, UNUserNotif
     private var runwayLight: DeadlinePace.RunwayLight = .unknown
     private var center: UNUserNotificationCenter { .current() }
     private static let category = "CODEX_RESET_REMINDER"
+    private static let antigravityID = "antigravity-quota"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         enabled = defaults.object(forKey: "resetRemindersEnabled") as? Bool ?? true
+        antigravityNotificationsEnabled = defaults.object(forKey: "antigravityNotificationsEnabled") as? Bool ?? true
         if let data = defaults.data(forKey: "resetReminderLedger") {
             do { ledger = try JSONDecoder().decode(ResetReminderLedger.self, from: data) }
             catch { ledger = ResetReminderLedger(); super.init(); self.error = L("提醒记录读取失败：{{0}}", String(describing: error.localizedDescription)); return }
@@ -37,12 +45,12 @@ final class ResetNotificationController: NSObject, ObservableObject, UNUserNotif
         super.init()
     }
 
-    func start() async {
+    func start(requestEveningPermission: Bool = false) async {
         guard !started else { return }
         started = true
         center.delegate = self
         registerCategories()
-        if enabled { await enableSystemNotifications() }
+        if enabled || requestEveningPermission { await enableSystemNotifications() }
         else { await updatePermission() }
     }
 
@@ -89,7 +97,9 @@ final class ResetNotificationController: NSObject, ObservableObject, UNUserNotif
         guard enabled else { return }
         if let active, active.isTest, active.expiresAt > now { return }
         let delivered = await center.deliveredNotifications()
-        let obsolete = delivered.filter { $0.request.identifier != reminder?.id }.map { $0.request.identifier }
+        let obsolete = delivered.filter {
+            $0.request.content.threadIdentifier == "codex-reset" && $0.request.identifier != reminder?.id
+        }.map { $0.request.identifier }
         center.removeDeliveredNotifications(withIdentifiers: obsolete)
         if active?.id != reminder?.id || active.map({ $0.expiresAt <= now }) == true {
             dismissCurrent()
@@ -170,6 +180,48 @@ final class ResetNotificationController: NSObject, ObservableObject, UNUserNotif
         openDashboard?()
     }
 
+    var openSubscriptions: (() -> Void)?
+    var openAntigravity: (() -> Void)?
+
+    /// 使用已授权的系统通知；不触发新的授权弹窗或 Codex 常驻提醒。
+    func sendAntigravityAlert(_ quotas: [AntigravityQuota]) async -> Bool {
+        guard antigravityNotificationsEnabled else { return false }
+        let settings = await center.notificationSettings()
+        guard antigravityNotificationsEnabled else { return false }
+        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
+            antigravityNotificationError = true
+            return false
+        }
+        let content = UNMutableNotificationContent()
+        content.title = L("Antigravity 额度提醒")
+        content.body = quotas.map {
+            let window = AntigravityPanel.windowTitle($0)
+            let remaining = $0.remainingPercent.map { number($0) + "%" } ?? "—"
+            let reset = $0.resetsAt.map { " · " + L("{{0}} 北京时间", L(ResetTimeDisplay.shanghai($0))) } ?? ""
+            return "\($0.group) · \(window) · " + L("剩余 {{0}}", remaining) + reset
+        }.joined(separator: "\n")
+        content.threadIdentifier = Self.antigravityID
+        content.sound = .default
+        do {
+            try await center.add(UNNotificationRequest(identifier: Self.antigravityID, content: content, trigger: nil))
+            if !antigravityNotificationsEnabled { clearAntigravityAlert(); return false }
+            antigravityNotificationError = false
+            return true
+        } catch {
+            antigravityNotificationError = true
+            return false
+        }
+    }
+
+    @Published private(set) var antigravityNotificationError = false
+
+    /// 仅清理 Antigravity 通知，不影响 Codex 提醒。
+    func clearAntigravityAlert() {
+        center.removeDeliveredNotifications(withIdentifiers: [Self.antigravityID])
+        center.removePendingNotificationRequests(withIdentifiers: [Self.antigravityID])
+        antigravityNotificationError = false
+    }
+
     private func dismissCurrent() {
         if let id = active?.id {
             center.removeDeliveredNotifications(withIdentifiers: [id])
@@ -191,7 +243,7 @@ final class ResetNotificationController: NSObject, ObservableObject, UNUserNotif
         if panel == nil {
             let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 510, height: 360),
                                 styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
-            panel.title = "Codex Jet · " + L("重置通知")
+            panel.title = "Agent 沙漏-Usage & reset bar · " + L("重置通知")
             panel.level = .floating
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             panel.hidesOnDeactivate = false
@@ -233,7 +285,16 @@ final class ResetNotificationController: NSObject, ObservableObject, UNUserNotif
                                            didReceive response: UNNotificationResponse) async {
         let action = response.actionIdentifier
         let identifier = response.notification.request.identifier
+        let thread = response.notification.request.content.threadIdentifier
         await MainActor.run {
+            if thread == EveningNotification.thread {
+                self.openSubscriptions?()
+                return
+            }
+            if identifier == Self.antigravityID {
+                self.openAntigravity?()
+                return
+            }
             guard self.enabled else { return }
             if action == "ACK", self.active?.id == identifier { self.acknowledge() }
             else if action == "SNOOZE", self.active?.id == identifier { self.snooze() }
@@ -273,7 +334,7 @@ struct ResetReminderCard: View {
             HStack(spacing: 10) {
                 QuotaBrandBadge().frame(width: 30, height: 30)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Codex Jet").font(.system(size: 13, weight: .semibold))
+                    Text("Agent 沙漏-Usage & reset bar").font(.system(size: 13, weight: .semibold))
                     Text(reminder.isTest ? L("通知功能测试") : L("重置通知"))
                         .font(.system(size: 12)).foregroundStyle(ink.secondary)
                 }

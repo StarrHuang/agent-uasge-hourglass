@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+@preconcurrency import UserNotifications
 import ResetCore
 
 struct ResetDesktopApp: App {
@@ -7,13 +8,23 @@ struct ResetDesktopApp: App {
     @AppStorage("appLanguage") private var language = "system"
     @Environment(\.openWindow) private var openWindow
     var body: some Scene {
-        WindowGroup("Codex Jet", id: "dashboard") {
+        WindowGroup("Agent 沙漏-Usage & reset bar", id: "dashboard") {
             Dashboard(model: model).id(language)
                 .task {
                     let appModel = model
                     let showWindow = openWindow
                     model.reminders.openDashboard = { [weak appModel] in
                         appModel?.page = "dashboard"
+                        showWindow(id: "dashboard")
+                        NSApp.activate(ignoringOtherApps: true)
+                    }
+                    model.reminders.openSubscriptions = { [weak appModel] in
+                        appModel?.page = "subscriptions"
+                        showWindow(id: "dashboard")
+                        NSApp.activate(ignoringOtherApps: true)
+                    }
+                    model.reminders.openAntigravity = { [weak appModel] in
+                        appModel?.page = "antigravity"
                         showWindow(id: "dashboard")
                         NSApp.activate(ignoringOtherApps: true)
                     }
@@ -42,6 +53,38 @@ struct ResetDesktopApp: App {
 enum Launch {
     @MainActor static func main() async {
         let args = CommandLine.arguments
+        if args.contains("--claude-statusline-capture") {
+            do {
+                let data = FileHandle.standardInput.readDataToEndOfFile()
+                try ClaudeSubscriptionClient.captureStatusLineInput(data)
+                return
+            } catch { exit(1) }
+        }
+        if args.contains("--connect-claude-statusline") {
+            do { try ClaudeSubscriptionClient.enableBridge(); print("Claude Code status line connected."); return }
+            catch { fputs("Claude setup: \(error.localizedDescription)\n", stderr); exit(1) }
+        }
+        if args.contains("--evening-status") {
+            let settings = await UNUserNotificationCenter.current().notificationSettings()
+            print("Notification permission:", settings.authorizationStatus.rawValue)
+            let pending = await UNUserNotificationCenter.current().pendingNotificationRequests()
+            for request in pending where request.content.threadIdentifier == EveningNotification.thread {
+                if let date = (request.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() {
+                    print("Scheduled evening report: " + SubscriptionReport.localStamp(date))
+                }
+            }
+            return
+        }
+        if args.contains("--antigravity-probe") {
+            do {
+                let reading = try await AntigravityClient.fetch()
+                print("Antigravity quota read: \(reading.snapshot.quotas.count) windows, \(reading.snapshot.quotas.filter { $0.remainingPercent != nil }.count) measured.")
+                exit(0)
+            } catch {
+                fputs("Antigravity quota unavailable: \(error)\n", stderr)
+                exit(1)
+            }
+        }
         if let index = args.firstIndex(of: "--presentation-proof"), index + 1 < args.count {
             do {
                 let stateIndex = args.firstIndex(of: "--proof-state")

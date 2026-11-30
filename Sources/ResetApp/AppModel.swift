@@ -22,6 +22,19 @@ final class AppModel: ObservableObject {
     @Published var tokenReport: LocalTokenReport?
     @Published var tokensLoading = false
     @Published var tokenError: String?
+    @Published private(set) var antigravity: AntigravityQuotaSnapshot?
+    @Published private(set) var antigravityError: String?
+    @Published private(set) var antigravityLoading = false
+    @Published private(set) var claude: AntigravityQuotaSnapshot?
+    @Published private(set) var claudeError: String?
+    @Published private(set) var subscriptionReport: SubscriptionReport?
+    @Published private(set) var subscriptionHistoryError: String?
+    private var claudeScope: String?
+    private var antigravityScope: String?
+    private let subscriptionHistory = SubscriptionHistory()
+    let evening = EveningNotification()
+    private var antigravitySession: String?
+    private var antigravityLedger = AntigravityAlertLedger()
     private let tokenReader = LocalTokenUsageReader()
     let reminders = ResetNotificationController()
     private var monitor: Task<Void, Never>?
@@ -30,7 +43,7 @@ final class AppModel: ObservableObject {
     func startMonitoring() {
         guard monitoringEnabled, monitor == nil else { return }
         monitor = Task {
-            await reminders.start()
+            await reminders.start(requestEveningPermission: evening.enabled)
             await refresh()
             var lastRefresh = Date()
             while !Task.isCancelled {
@@ -194,6 +207,8 @@ final class AppModel: ObservableObject {
         defer { refreshing = false; now = Date() }
         async let tokenRefresh: Void = refreshTokens()
         async let radarRefresh: Void = refreshRadarIfNeeded()
+        async let claudeRefresh: Void = refreshClaude()
+        async let antigravityRefresh: Void = refreshAntigravity()
         var failureStage = L("额度读取失败")
         do {
             let live = try await Task.detached { try CodexAppServerClient().fetchSnapshot() }.value
@@ -218,6 +233,9 @@ final class AppModel: ObservableObject {
         }
         await radarRefresh
         await tokenRefresh
+        await antigravityRefresh
+        await claudeRefresh
+        await updateSubscriptionReport()
         await checkReminders()
     }
     func checkReminders() async {
@@ -246,6 +264,114 @@ final class AppModel: ObservableObject {
             tokenError = L("本机 token 统计读取失败：{{0}}", String(describing: error.localizedDescription))
         }
     }
+
+    /// 额度采样独立于 Codex 登录与刷新结果。
+    func refreshAntigravity() async {
+        guard !antigravityLoading else { return }
+        antigravityLoading = true
+        defer { antigravityLoading = false }
+        do {
+            let reading = try await AntigravityClient.fetch()
+            if antigravitySession != reading.session || antigravityScope != reading.accountScope {
+                antigravityLedger = AntigravityAlertLedger()
+                antigravitySession = reading.session
+                reminders.clearAntigravityAlert()
+            }
+            antigravityScope = reading.accountScope
+            antigravity = reading.snapshot
+            antigravityError = nil
+            if !reading.snapshot.quotas.contains(where: { ($0.alertLevel ?? 0) > 0 }) {
+                reminders.clearAntigravityAlert()
+            }
+            var nextLedger = antigravityLedger
+            let alerts = nextLedger.update(reading.snapshot, now: Date())
+            let submitted = alerts.isEmpty ? true : await reminders.sendAntigravityAlert(alerts)
+            if submitted {
+                antigravityLedger = nextLedger
+            }
+        } catch AntigravityClient.Failure.notRunning {
+            antigravity = nil
+            antigravityError = "请打开 Antigravity 桌面应用并登录。"
+            reminders.clearAntigravityAlert()
+        } catch is CancellationError {
+            return
+        } catch {
+            antigravity = nil
+            antigravityError = "无法读取 Antigravity 额度，请确认应用已登录后重试。"
+            reminders.clearAntigravityAlert()
+        }
+    }
+    /// 单独读取 Claude Code 实际公布的订阅窗口；失败只影响这一个服务。
+    private func refreshClaude() async {
+        do {
+            let reading = try await ClaudeSubscriptionClient().fetch()
+            claude = reading.snapshot
+            claudeScope = reading.accountKey
+            claudeError = nil
+        } catch {
+            claude = nil
+            claudeScope = nil
+            claudeError = SubscriptionReport.claudeMessage(error)
+        }
+    }
+
+    /// Codex 优先使用已积累的账户历史，其他订阅使用独立的本机采样。
+    private func updateSubscriptionReport() async {
+        let clock = Date(), zone = TimeZone.current
+        var input: [(key: UsageRhythmSeriesKey, label: String, point: UsageRhythmPoint)] = []
+        var codexSeries = [UsageRhythmSeriesKey: [UsageRhythmPoint]]()
+        func fresh(_ time: Date) -> Bool { (0...600).contains(clock.timeIntervalSince(time)) }
+        if let snapshot, fresh(snapshot.sampledAt), error == nil {
+            let cutoff = clock.addingTimeInterval(-8 * 86400)
+            let recent = history.filter { $0.sampledAt >= cutoff && $0.accountKey == snapshot.accountKey }
+            for w in snapshot.windows where w.bucketID == "codex" {
+                let key = UsageRhythmSeriesKey(provider: "Codex", account: snapshot.accountKey, window: w.id)
+                let point = UsageRhythmPoint(sampledAt: snapshot.sampledAt, remainingPercent: 100 - w.usedPercent, resetsAt: w.resetsAt)
+                let label = w.durationMinutes == 10080 ? L("每周额度") : w.durationMinutes == 300 ? L("5 小时额度") : w.label
+                input.append((key, label, point))
+                codexSeries[key] = recent.compactMap { sample in
+                    guard let window = sample.windows.first(where: { $0.id == w.id }) else { return nil }
+                    return UsageRhythmPoint(sampledAt: sample.sampledAt, remainingPercent: 100 - window.usedPercent, resetsAt: window.resetsAt)
+                }
+                // 持久化的 Codex 历史时间精度是秒，预测使用最新的真实采样时刻。
+                if let stored = codexSeries[key]?.last, abs(stored.sampledAt.timeIntervalSince(point.sampledAt)) < 1 {
+                    _ = codexSeries[key]?.popLast()
+                }
+                codexSeries[key]?.append(point)
+            }
+        }
+        var additions = [SubscriptionHistory.Record]()
+        for (name, source, scope) in [("Antigravity", antigravity, antigravityScope), ("Claude", claude, claudeScope)] {
+            guard let source, fresh(source.sampledAt) else { continue }
+            for quota in source.quotas where !quota.disabled {
+                guard let remaining = quota.remainingPercent else { continue }
+                let key = UsageRhythmSeriesKey(provider: name, account: scope ?? "unidentified", window: quota.id)
+                let point = UsageRhythmPoint(sampledAt: source.sampledAt, remainingPercent: remaining, resetsAt: quota.resetsAt)
+                let label = (name == "Antigravity" ? quota.group + " · " : "") + AntigravityPanel.windowTitle(quota)
+                input.append((key, label, point))
+                if scope != nil { additions.append(.init(key: key, point: point)) }
+            }
+        }
+        var samples = codexSeries
+        do {
+            let observed = try await subscriptionHistory.record(additions, now: clock)
+            samples.merge(observed) { existing, _ in existing }
+            subscriptionHistoryError = nil
+        } catch {
+            subscriptionHistoryError = error.localizedDescription
+        }
+        let rows = await Task.detached(priority: .utility) { [input, samples] in
+            input.map { entry in
+                let series = UsageRhythmSeries(key: entry.key, points: samples[entry.key] ?? [entry.point])
+                return SubscriptionRow(provider: entry.key.provider, key: entry.key, label: entry.label, point: entry.point,
+                                       forecast: UsageRhythm.evaluate(series: series, now: clock, deadline: entry.point.resetsAt, timeZone: zone))
+            }
+        }.value
+        let report = SubscriptionReport(generatedAt: clock, rows: rows)
+        subscriptionReport = report
+        if monitor != nil { await evening.schedule(report: report) }
+    }
+
     private func refreshRadarIfNeeded() async {
         if radar == nil || Date().timeIntervalSince(radar!.fetchedAt) > 5 * 60 {
             await refreshRadar()

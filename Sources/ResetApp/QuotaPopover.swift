@@ -21,7 +21,7 @@ struct QuotaPopover: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 QuotaBrandBadge().frame(width: 26, height: 26)
-                Text("Codex Jet").font(.system(size: 15, weight: .semibold))
+                Text("Agent 沙漏-Usage & reset bar").font(.system(size: 15, weight: .semibold))
                 Spacer()
                 Text(L("额度驾驶舱")).font(.system(size: 12)).foregroundStyle(muted)
                 Button(action: openDashboard) { Image(systemName: "arrow.up.right.square").frame(width: 28, height: 28).contentShape(Rectangle()) }
@@ -77,6 +77,34 @@ struct QuotaPopover: View {
                                           history: model.history, accountKey: model.snapshot?.accountKey,
                                           compact: true, quotaReadingFresh: model.liveRemainingPercent != nil)
                     }
+                    Button {
+                        model.page = "antigravity"
+                        openDashboard()
+                    } label: {
+                        HStack {
+                            Label("Antigravity", systemImage: "gauge.with.dots.needle.33percent")
+                            Spacer()
+                            if let snapshot = model.antigravity, model.now.timeIntervalSince(snapshot.sampledAt) <= 600,
+                               let lowest = snapshot.quotas.compactMap(\.remainingPercent).min() {
+                                Text(L("最低剩余 {{0}}", number(lowest) + "%"))
+                                    .foregroundStyle(lowest <= 20 ? .orange : muted)
+                            } else {
+                                Text(L("尚无读数")).foregroundStyle(muted)
+                            }
+                            Image(systemName: "chevron.right")
+                        }.padding(12).popoverCard(blue)
+                    }.buttonStyle(.plain).font(.system(size: 12))
+                    Button {
+                        model.page = "subscriptions"
+                        openDashboard()
+                    } label: {
+                        HStack {
+                            Label(L("订阅与晚报"), systemImage: "moon.stars")
+                            Spacer()
+                            Text("Codex · Antigravity · Claude").foregroundStyle(muted)
+                            Image(systemName: "chevron.right")
+                        }.padding(12).popoverCard(blue)
+                    }.buttonStyle(.plain).font(.system(size: 12))
                     HourlyTokenPanel(report: model.tokenReport, loading: model.tokensLoading,
                                      error: model.tokenError, compact: true)
                     Button(L("打开每小时模型明细 →")) {

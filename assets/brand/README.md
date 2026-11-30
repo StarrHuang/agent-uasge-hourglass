@@ -1,4 +1,4 @@
-# Codex Jet visual identity
+# Agent 沙漏-Usage & reset bar visual identity
 
 The mark is an open capacity ring with simple clock hands. The app uses a mint tile and deep green mark; the menu bar uses the same outline colored by the existing quota runway state. No letters, avatars, OpenAI logo or Apple logo are used.
 
@@ -12,7 +12,7 @@ The installed macOS 14+ ICNS includes its traditional transparent safe margin. A
 
 ## Visual rules
 
-Use one brand name, Codex Jet. Mint is a stable identity color, not a claim that quota is safe. Green/yellow/red mean the measured pace can last / is near depletion at the target / may deplete early. Unknown remains neutral and has a textual explanation. Small status marks have a darker light-appearance palette. Keep percentage and nearest deadline text compact; preserve the default-visible consumption curve in the popover.
+Use one brand name, Agent 沙漏-Usage & reset bar. Mint is a stable identity color, not a claim that quota is safe. Green/yellow/red mean the measured pace can last / is near depletion at the target / may deplete early. Unknown remains neutral and has a textual explanation. Small status marks have a darker light-appearance palette. Keep percentage and nearest deadline text compact; preserve the default-visible consumption curve in the popover.
 
 The live quota clock remains data-driven; its ring is observed balance and hand speed is measured usage. Brand art is static. Temporary-reset attention is brief and never implies that an account refill already happened.
 

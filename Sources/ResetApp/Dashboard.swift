@@ -13,7 +13,7 @@ struct Dashboard: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     header
-                    if model.page != "dashboard", let error = model.error { errorBanner(error) }
+                    if model.page != "dashboard", model.page != "antigravity", model.page != "subscriptions", let error = model.error { errorBanner(error) }
                     if model.page == "radar" {
                         TemporaryResetBanner(advice: model.extraResetAdvice, pace: model.temporaryResetPace,
                                              window: model.mainWindow, now: model.now,
@@ -22,6 +22,8 @@ struct Dashboard: View {
                     }
                     if model.page == "radar" { radar }
                     else if model.page == "method" { methodology }
+                    else if model.page == "subscriptions" { SubscriptionPanel(model: model, evening: model.evening) }
+                    else if model.page == "antigravity" { AntigravityPanel(model: model) }
                     else if model.page == "tokens" {
                         HourlyTokenPanel(report: model.tokenReport, loading: model.tokensLoading, error: model.tokenError)
                     }
@@ -39,7 +41,7 @@ struct Dashboard: View {
             HStack(spacing: 10) {
                 QuotaBrandBadge().frame(width: 36, height: 36)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Codex Jet").font(.system(size: 15, weight: .semibold))
+                    Text("Agent 沙漏-Usage & reset bar").font(.system(size: 15, weight: .semibold))
                     Text(L("额度 · 节奏 · 重置")).font(.system(size: 11)).foregroundStyle(ink.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -47,6 +49,8 @@ struct Dashboard: View {
             VStack(spacing: 7) {
                 nav("dashboard", L("额度驾驶舱"), "chart.xyaxis.line")
                 nav("tokens", L("模型消耗"), "chart.bar.xaxis")
+                nav("subscriptions", L("订阅与晚报"), "moon.stars")
+                nav("antigravity", "Antigravity", "gauge.with.dots.needle.33percent")
                 nav("radar", L("全局重置雷达"), "dot.radiowaves.left.and.right")
                 nav("notifications", L("重置通知"), "bell.badge")
                 nav("method", L("数据与预测方法"), "slider.horizontal.3")
@@ -95,18 +99,27 @@ struct Dashboard: View {
         }.buttonStyle(InstrumentButtonStyle())
     }
     var header: some View {
-        HStack(alignment: .top) {
+        let loading = model.page == "antigravity" ? model.antigravityLoading : model.page == "tokens" ? model.tokensLoading : model.refreshing
+        return HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 9) {
 
-                Text(model.page == "radar" ? L("全局重置雷达") : model.page == "method" ? L("知道数字从哪里来") : model.page == "tokens" ? L("每个小时，都花在哪里？") : model.page == "notifications" ? L("重置通知") : L("额度驾驶舱"))
+                Text(model.page == "subscriptions" ? L("订阅与晚报") : model.page == "antigravity" ? "Antigravity" : model.page == "radar" ? L("全局重置雷达") : model.page == "method" ? L("知道数字从哪里来") : model.page == "tokens" ? L("每个小时，都花在哪里？") : model.page == "notifications" ? L("重置通知") : L("额度驾驶舱"))
                     .font(.system(size: 25, weight: .semibold))
             }
             Spacer()
-            Button { Task { if model.page == "tokens" { await model.refreshTokens() } else { await model.refresh() } } } label: {
-                HStack(spacing: 7) { Image(systemName: "arrow.clockwise"); Text(model.page == "tokens" ? (model.tokensLoading ? L("读取中…") : L("刷新统计")) : (model.refreshing ? L("读取中…") : L("刷新额度"))) }
+            Button {
+                Task {
+                    switch model.page {
+                    case "antigravity": await model.refreshAntigravity()
+                    case "tokens": await model.refreshTokens()
+                    default: await model.refresh()
+                    }
+                }
+            } label: {
+                HStack(spacing: 7) { Image(systemName: "arrow.clockwise"); Text(L(loading ? "读取中…" : model.page == "tokens" ? "刷新统计" : "刷新额度")) }
                     .font(.system(size: 12, weight: .medium)).padding(.horizontal, 14).padding(.vertical, 10)
                     .background(ink.panel, in: Capsule())
-            }.buttonStyle(InstrumentButtonStyle()).disabled(model.page == "tokens" ? model.tokensLoading : model.refreshing)
+            }.buttonStyle(InstrumentButtonStyle()).disabled(loading)
         }
     }
     @ViewBuilder var dashboard: some View {

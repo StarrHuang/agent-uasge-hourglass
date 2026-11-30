@@ -1,45 +1,27 @@
-# Codex Jet 0.20.1 — Codex Usage & Tibo Reset Monitor
+# Agent 沙漏-Usage & reset bar 0.22.0
 
-- 时钟指针改用 Core Animation 合成层，保留实测速度映射；不可见、停用及减少动态效果时停止旋转。
-- 历史 JSON 保存移至后台，复用保存结果，避免刷新后再次完整读取。保留全部历史、账户隔离和原子写入。
-- token 缓存随七天统计窗口清理过期记录，保留模型上下文、未来记录与错误提示。曲线、提醒、采样周期和四种语言保持兼容。
-- 新增可复现的性能采样与合成基准。详细结果和测量口径见 `docs/performance-2026-11-02.md`。
+- Add a subscription dashboard for Codex, Antigravity, and Claude Code, with each service's current reading and reset window kept distinct.
+- Add an opt-in Claude Code status-line connection from the subscription page. Existing status-line content is preserved.
+- Add a seven-day forecast based on observed usage by local hour, plus an optional 22:00 local-time evening report.
+- Keep account/session scope visible and leave missing or insufficient observations unknown.
 
-English
+## 简体中文
 
-- Rotate the quota-clock hand with Core Animation while preserving the measured-pace mapping; stop rotation when hidden, inactive, or Reduce Motion is enabled.
-- Move history JSON I/O off the main actor and reuse the persisted result, eliminating a second full-file read per refresh. Preserve complete history, account isolation, and atomic writes.
-- Prune expired usage records from the rolling seven-day token cache while retaining model context, future records, and warnings. Keep charts, reminders, polling intervals, and all four languages.
-- Add repeatable process sampling and synthetic benchmarks. See `docs/performance-2026-11-02.md` for results and measurement definitions.
+- 新增 Codex、Antigravity 与 Claude Code 订阅用量面板，分别呈现各服务的当前读数和重置窗口。
+- 可在订阅页面选择连接 Claude Code 状态栏；连接时保留已有状态栏内容。
+- 新增基于近七天当地小时实测用量的预测，并可选在当地时间 22:00 接收晚报。
+- 保留账户或会话范围；缺失或不足的观测继续显示为未知。
 
-# Codex Jet 0.20.0 — Codex Usage & Tibo Reset Monitor
+## 日本語
 
-Night-mode presentation has improved across the app, including chart grids, secondary text, legends, and reset countdown contrast. The mint clock and quota status colors retain their established meanings.
+- Codex、Antigravity、Claude Code の現在値とリセット枠をそれぞれ表示するサブスクリプション画面を追加しました。
+- サブスクリプション画面から Claude Code のステータスラインを任意で接続できます。既存の内容は保持されます。
+- 現地時間ごとの過去 7 日間の使用実績に基づく予測と、現地時間 22:00 の夜間レポートを追加しました。
+- アカウントまたはセッションの範囲を区別し、観測が不足している場合は不明のまま表示します。
 
-During a temporary reset announcement, the popover presents a compact overview with the current quota, nearest reset deadline, and pace guidance. Supporting details remain expandable, while the quota-consumption curve stays visible by default. The display changes do not alter quota or history calculations.
+## 한국어
 
-This release continues direct macOS distribution; it is not an App Store build.
-
-# Codex Jet 0.19.0 — Codex Usage & Tibo Reset Monitor
-
-Japanese and Korean interface catalogs join Simplified Chinese and English. The catalogs use machine-assisted translation with reviewed key terminology; individual wording may still need refinement.
-
-The static mint clock mark now shares one vector source across the app and generated macOS icon. The menu bar keeps its quota state colors in light appearance with a darker palette. Reset reminders use a persistent, across-desktops window with a prominent target countdown and direct acknowledge and snooze controls.
-
-The menu bar popover keeps the full quota-consumption curve visible by default. Quota measurement, target selection, pace calculations, and account data boundaries are unchanged.
-
-# Codex Jet 0.18.0 — Codex Usage & Tibo Reset Monitor
-
-A native macOS Codex usage monitor with hourly model token statistics, quota burn-rate forecasts, and Tibo reset alerts from codex-reset.com.
-
-The main window and compact quota views now share an overview of the current balance, nearest eligible reset target, and measured pace. It uses the existing deadline and pace results; quota forecasting and target selection are unchanged.
-
-Announcements use concise summaries, with supporting details available on expansion. The repeated balance displays and 3D quota instrument are removed from the overview. Immediately after the quota overview and announcement summary, the popover keeps the full quota-consumption curve visible by default, including its time range, legend, and change markers; lower sections remain available by scrolling.
-
-The menu bar now uses a native quota logo instead of the emoji status lamp. It retains the existing runway status colors. The AppIcon is unchanged.
-
-# Codex Jet 0.17.0
-
-The quota display now uses a clock face: the colored arc shows the latest observed balance, and the hand's speed represents recent measured quota use. The clock does not show actual time; only a new account reading changes the displayed balance. A brief outer rim marks a reset announcement without changing the quota arc. The compact status-bar indicator keeps its existing behavior.
-
-Codex Jet also gets a new app icon. Simplified Chinese and English, quota status colors, reset targets, and local reminders remain available.
+- Codex, Antigravity, Claude Code의 현재 수치와 초기화 창을 각각 보여 주는 구독 대시보드를 추가했습니다.
+- 구독 화면에서 Claude Code 상태 표시줄을 선택적으로 연결할 수 있습니다. 기존 내용은 보존됩니다.
+- 현지 시간대별 지난 7일 사용 기록을 바탕으로 예측하며, 현지 시간 22:00 저녁 리포트를 선택적으로 받을 수 있습니다.
+- 계정 또는 세션 범위를 구분하고, 관측이 부족하면 알 수 없음으로 표시합니다.

@@ -20,7 +20,7 @@ for language, catalog in locales.items():
         assert value.count('\n') == key.count('\n'), f'{language}: newline count changed: {key}'
         assert value.startswith('\n') == key.startswith('\n'), f'{language}: leading newline changed: {key}'
         assert value.endswith('\n') == key.endswith('\n'), f'{language}: trailing newline changed: {key}'
-        assert value != english or key in ('English', 'Codex Reset · 常驻提醒'), f'{language}: English fallback: {key}'
+        assert value != english or key in ('English', 'Agent 沙漏-Usage & reset bar · 常驻提醒'), f'{language}: English fallback: {key}'
 for source in pathlib.Path('Sources/ResetApp').glob('*.swift'):
     if source.name == 'Localization.swift':
         continue
@@ -32,7 +32,7 @@ print(f'PASS: {len(base)} entries per ja/ko catalog, source coverage and interpo
 PY
 swift build
 BUILD_DIR=$(swift build --show-bin-path)
-TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/codexjet-language.XXXXXX")
+TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/codexreset-language.XXXXXX")
 set --
 for object in "$BUILD_DIR"/ResetApp.build/*.swift.o; do
   case "$object" in */Launch.swift.o) ;; *) set -- "$@" "$object" ;; esac
