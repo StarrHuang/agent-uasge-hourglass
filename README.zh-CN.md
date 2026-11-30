@@ -26,6 +26,12 @@ brew tap StarrHuang/agent-uasge-hourglass https://github.com/StarrHuang/agent-ua
 brew install --cask StarrHuang/agent-uasge-hourglass/agent-uasge-hourglass
 ```
 
+已通过 Homebrew 安装的用户可运行以下命令升级。
+
+```sh
+brew update && brew upgrade --cask StarrHuang/agent-uasge-hourglass/agent-uasge-hourglass
+```
+
 </details>
 
 ## 打开菜单栏，可以看到什么
