@@ -16,7 +16,7 @@ IFS= read -r initialized
 IFS= read -r account
 printf '%s\n' '{"id":2,"result":{"account":{"type":"chatgpt","email":"private@example.test","planType":"Plus"}}}'
 IFS= read -r limits
-printf '%s\n' '{"id":3,"result":{"rateLimits":{"limit_id":"main","limit_name":"Main","primary":{"used_percent":20,"window_duration_mins":300,"resets_at":2000000000},"secondary":{"used_percent":null,"window_duration_mins":10080,"resets_at":2000001000}},"rate_limits_by_limit_id":{"model-a":{"limit_name":"Model A","primary":{"used_percent":35,"window_duration_mins":60,"resets_at":2000000300},"secondary":{"used_percent":40,"window_duration_mins":1440,"resets_at":2000000400}},"model-b":{"primary":{"used_percent":8,"resets_at":2000000500}}}}}'
+printf '%s\n' '{"id":3,"result":{"rateLimits":{"limit_id":"legacy","primary":{"used_percent":99}},"rate_limits_by_limit_id":{"main":{"limit_id":"main","limit_name":"Main","primary":{"used_percent":20,"window_duration_mins":300,"resets_at":2000000000},"secondary":{"used_percent":null,"window_duration_mins":10080,"resets_at":2000001000}},"model-a":{"limit_name":"Model A","primary":{"used_percent":35,"window_duration_mins":60,"resets_at":2000000300},"secondary":{"used_percent":40,"window_duration_mins":1440,"resets_at":2000000400}},"model-b":{"primary":{"used_percent":8,"resets_at":2000000500}}}}}'
 """#
         try script.write(to: executable, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
