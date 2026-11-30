@@ -7,7 +7,7 @@ cask "agent-uasge-hourglass" do
   desc "Menu bar quota and reset countdown for Codex, Antigravity, and Claude Code"
   homepage "https://github.com/StarrHuang/agent-uasge-hourglass"
 
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
 
   app "Agent uasge Hourglass.app"
 end
