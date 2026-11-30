@@ -81,8 +81,9 @@ struct ClaudeSubscriptionChecks {
 
         try cacheInvalidationCheck(valid: input, sessionID: sessionID)
         try bridgeSetupCheck(input: input)
+        try legacyBridgeMigrationCheck(input: input)
 
-        print("PASS: documented Claude status-line parsing, partial windows, reset dates, session/profile scope hashes, sanitized cache, and freshness")
+        print("PASS: Claude status-line parsing, legacy wrapper migration, custom command preservation, and renamed app capture")
     }
 
     private static func cacheInvalidationCheck(valid input: Data, sessionID: String) throws {
@@ -112,10 +113,15 @@ struct ClaudeSubscriptionChecks {
         defer { try? FileManager.default.removeItem(at: root) }
         let settingsURL = root.appendingPathComponent("config/settings.json")
         let support = root.appendingPathComponent("support", isDirectory: true)
-        let app = root.appendingPathComponent("CodexReset Fake.app/Contents/MacOS/ResetApp")
-        try FileManager.default.createDirectory(at: app.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try "#!/bin/sh\ncat >/dev/null\n".write(to: app, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: app.path)
+        let oldApp = root.appendingPathComponent("Codex Jet.app/Contents/MacOS/CodexReset")
+        let newApp = root.appendingPathComponent("Agent uasge Hourglass.app/Contents/MacOS/CodexReset")
+        let marker = root.appendingPathComponent("bridge-capture-called")
+        try FileManager.default.createDirectory(at: oldApp.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: newApp.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "#!/bin/sh\ncat >/dev/null\n".write(to: oldApp, atomically: true, encoding: .utf8)
+        try "#!/bin/sh\nif [ \"$1\" = \"--claude-statusline-capture\" ]; then cat >/dev/null; printf called > \"$AGENT_HOURGLASS_TEST_MARKER\"; fi\n".write(to: newApp, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: oldApp.path)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: newApp.path)
         let settings: [String: Any] = [
             "unrelated": ["preserved": true],
             "statusLine": ["type": "command", "command": "cat", "padding": 2, "refreshInterval": 123],
@@ -123,7 +129,7 @@ struct ClaudeSubscriptionChecks {
         try FileManager.default.createDirectory(at: settingsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONSerialization.data(withJSONObject: settings, options: [.sortedKeys]).write(to: settingsURL)
 
-        try ClaudeSubscriptionClient.enableBridge(settingsURL: settingsURL, appExecutableURL: app, supportDirectory: support)
+        try ClaudeSubscriptionClient.enableBridge(settingsURL: settingsURL, appExecutableURL: oldApp, supportDirectory: support)
         let configuredData = try Data(contentsOf: settingsURL)
         let configured = try JSONSerialization.jsonObject(with: configuredData) as! [String: Any]
         let line = configured["statusLine"] as! [String: Any]
@@ -141,12 +147,13 @@ struct ClaudeSubscriptionChecks {
         let backupMode = (try FileManager.default.attributesOfItem(atPath: backups[0].path)[.posixPermissions] as? NSNumber)?.intValue
         precondition(backupMode == 0o600)
 
-        try ClaudeSubscriptionClient.enableBridge(settingsURL: settingsURL, appExecutableURL: app, supportDirectory: support)
+        try ClaudeSubscriptionClient.enableBridge(settingsURL: settingsURL, appExecutableURL: oldApp, supportDirectory: support)
         let repeatedSetupData = try Data(contentsOf: settingsURL)
         let repeatedBackups = try FileManager.default.contentsOfDirectory(at: backupDirectory, includingPropertiesForKeys: nil)
         precondition(repeatedSetupData == configuredData)
         precondition(repeatedBackups.count == 1)
 
+        try FileManager.default.removeItem(at: oldApp)
         let process = Process()
         let stdin = Pipe()
         let stdout = Pipe()
@@ -155,6 +162,9 @@ struct ClaudeSubscriptionChecks {
         process.standardInput = stdin
         process.standardOutput = stdout
         process.standardError = FileHandle.nullDevice
+        var environment = ProcessInfo.processInfo.environment
+        environment["AGENT_HOURGLASS_TEST_MARKER"] = marker.path
+        process.environment = environment
         try process.run()
         try stdin.fileHandleForWriting.write(contentsOf: input)
         try stdin.fileHandleForWriting.close()
@@ -162,5 +172,115 @@ struct ClaudeSubscriptionChecks {
         process.waitUntilExit()
         precondition(process.terminationStatus == 0)
         precondition(output == input, "the previous statusLine command's stdout was not preserved")
+        let markerText = try String(contentsOf: marker, encoding: .utf8)
+        precondition(markerText == "called", "the stale absolute app path did not resolve to the renamed app")
+    }
+
+    private static func legacyBridgeMigrationCheck(input: Data) throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("claude v0.22 bridge migration \(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let oldApp = root.appendingPathComponent("Codex Jet.app/Contents/MacOS/CodexReset")
+        let newApp = root.appendingPathComponent("Agent uasge Hourglass.app/Contents/MacOS/CodexReset")
+        let support = root.appendingPathComponent("support", isDirectory: true)
+        let wrapperURL = support.appendingPathComponent("statusline-bridge.py")
+        let settingsURL = root.appendingPathComponent("config/settings.json")
+        let backupURL = support.appendingPathComponent("backups/settings-v0.22.json")
+        let marker = root.appendingPathComponent("legacy-bridge-capture-called")
+        try FileManager.default.createDirectory(at: oldApp.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: newApp.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: backupURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: settingsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "#!/bin/sh\ncat >/dev/null\n".write(to: oldApp, atomically: true, encoding: .utf8)
+        try "#!/bin/sh\nif [ \"$1\" = \"--claude-statusline-capture\" ]; then cat >/dev/null; printf called > \"$AGENT_HOURGLASS_TEST_MARKER\"; fi\n".write(to: newApp, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: oldApp.path)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: newApp.path)
+
+        let wrapperV022 = #"""
+#!/usr/bin/python3
+import json
+import os
+import subprocess
+import sys
+
+app, backup = sys.argv[1], sys.argv[2]
+payload = sys.stdin.buffer.read()
+try:
+    subprocess.run([app, "--claude-statusline-capture"], input=payload,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+except Exception:
+    pass
+try:
+    with open(backup, "r", encoding="utf-8") as f:
+        settings = json.load(f)
+    original = settings.get("statusLine", {}).get("command")
+    if isinstance(original, str) and original:
+        shell = os.environ.get("SHELL") or "/bin/zsh"
+        result = subprocess.run([shell, "-c", original], input=payload, check=False)
+        raise SystemExit(result.returncode)
+except SystemExit:
+    raise
+except Exception:
+    raise SystemExit(1)
+"""#
+        try wrapperV022.write(to: wrapperURL, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: wrapperURL.path)
+        let configuredCommand = "/usr/bin/python3 '\(wrapperURL.path)' '\(oldApp.path)' '\(backupURL.path)'"
+        let settingsObject: [String: Any] = [
+            "unrelated": ["preserved": true],
+            "statusLine": ["type": "command", "command": configuredCommand, "padding": 2, "refreshInterval": 123],
+        ]
+        let settingsData = try JSONSerialization.data(withJSONObject: settingsObject, options: [.sortedKeys])
+        let backupData = try JSONSerialization.data(withJSONObject: [
+            "statusLine": ["type": "command", "command": "cat", "padding": 2, "refreshInterval": 123],
+        ], options: [.sortedKeys])
+        try settingsData.write(to: settingsURL)
+        try backupData.write(to: backupURL)
+        let originalWrapperMode = (try FileManager.default.attributesOfItem(atPath: wrapperURL.path)[.posixPermissions] as? NSNumber)?.intValue
+
+        try ClaudeSubscriptionClient.migrateOwnedBridgeWrapper(at: wrapperURL)
+        let settingsAfterMigration = try Data(contentsOf: settingsURL)
+        let backupAfterMigration = try Data(contentsOf: backupURL)
+        let wrapperAfterMigration = try String(contentsOf: wrapperURL, encoding: .utf8)
+        precondition(settingsAfterMigration == settingsData)
+        precondition(backupAfterMigration == backupData)
+        precondition(wrapperAfterMigration != wrapperV022)
+        let migratedWrapperMode = (try FileManager.default.attributesOfItem(atPath: wrapperURL.path)[.posixPermissions] as? NSNumber)?.intValue
+        precondition(originalWrapperMode == migratedWrapperMode && migratedWrapperMode == 0o700)
+
+        let customWrapperURL = support.appendingPathComponent("custom-bridge.py")
+        let customWrapper = Data("# user-customized wrapper\n".utf8)
+        try customWrapper.write(to: customWrapperURL)
+        try ClaudeSubscriptionClient.migrateOwnedBridgeWrapper(at: customWrapperURL)
+        let customWrapperAfterMigration = try Data(contentsOf: customWrapperURL)
+        precondition(customWrapperAfterMigration == customWrapper)
+
+        try FileManager.default.removeItem(at: oldApp)
+        let process = Process()
+        let stdin = Pipe()
+        let stdout = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        process.arguments = ["-c", configuredCommand]
+        process.standardInput = stdin
+        process.standardOutput = stdout
+        let stderr = Pipe()
+        process.standardError = stderr
+        var environment = ProcessInfo.processInfo.environment
+        environment["AGENT_HOURGLASS_TEST_MARKER"] = marker.path
+        process.environment = environment
+        try process.run()
+        try stdin.fileHandleForWriting.write(contentsOf: input)
+        try stdin.fileHandleForWriting.close()
+        let output = stdout.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        let errorText = String(decoding: stderr.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        if process.terminationStatus != 0 {
+            FileHandle.standardError.write(Data("Legacy bridge failed: \(errorText)\n".utf8))
+        }
+        precondition(process.terminationStatus == 0)
+        precondition(output == input, "migration did not preserve the custom statusLine command output")
+        let markerText = try String(contentsOf: marker, encoding: .utf8)
+        precondition(markerText == "called", "the v0.22 wrapper migration did not invoke the renamed app")
+        let finalSettings = try Data(contentsOf: settingsURL)
+        precondition(finalSettings == settingsData, "migration rewrote Claude Code settings")
     }
 }

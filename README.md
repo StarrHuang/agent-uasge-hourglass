@@ -1,44 +1,47 @@
-<p align="center"><img src="assets/brand/app-icon.png" alt="Agent 沙漏-Usage & reset bar" width="112"></p>
+# Agent uasge Hourglass
 
-# Agent 沙漏-Usage & reset bar
+[English](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-A native macOS menu bar app for tracking your Codex quota, local token activity, and subscription usage from Codex, Antigravity, and Claude Code. View current readings, recent consumption, reset timing, and a seven-day, hour-by-hour forecast for each available subscription. An optional evening report is scheduled for 22:00 in your Mac's local time.
+## Will your quota last until the next reset?
 
-The menu bar popover keeps the **Codex usage curve** visible. The countdown targets the earliest weekly reset, timed **Tibo reset** announcement, or banked reset card expiry. Redeeming a card requires a manual action.
+See how much Codex, Claude Code and Antigravity quota you have left, and which window closes first, right in the Mac menu bar.
 
-**English · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md)** · [Download for macOS](https://github.com/StarrHuang/agent-hourglass/releases/latest) · [Install and update](docs/deployment.md)
+![Dashboard and menu bar with sample data](assets/preview/en.jpg)
 
-Requires macOS 14 or later. The universal release supports Apple Silicon and Intel Macs. Codex features require Codex CLI installed and signed in. Antigravity readings require its desktop app to be open and signed in. Claude Code readings are opt-in: connect its status line from the app's subscription page.
-
-## Usage and forecasts
-
-- **Codex quota:** show the usage windows returned for the current local Codex sign-in, with fresh, stale, and unavailable readings distinguished.
-- **Antigravity:** display the shared model-group quota windows returned by the signed-in Antigravity desktop app. These are group quotas, not per-model token totals.
-- **Claude Code:** optionally connect the existing status line to display its reported subscription windows. The app preserves the existing status-line content when enabling this connection.
-- **Seven-day forecast:** estimate usage to each subscription reset from observed consumption by local hour over the previous seven days. Insufficient or missing observations remain unknown.
-- **22:00 evening report:** optionally schedule a macOS notification in local time. The next scheduled report uses the latest available readings.
-- **Local Codex token activity:** inspect recorded session usage by hour and model. Token activity is separate from subscription quota and may include more than one account or provider.
-- **Reset radar:** follow public temporary-reset signals from [codex-reset.com](https://codex-reset.com/). Public signals do not change or prove an individual account's quota.
-
-## Install or update
-
-Install from a fresh clone (no GitHub CLI sign-in is needed):
+## Install on macOS 14 or later
 
 ```sh
-git clone https://github.com/StarrHuang/agent-hourglass.git
-cd agent-hourglass
-./scripts/install.sh
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.23.0/scripts/install.sh | bash
 ```
 
-For an existing clone, quit the app, then run `git pull --ff-only` followed by `./scripts/install.sh`. You can also download `AgentHourglass-macOS-universal.zip` and `SHA256SUMS` from [GitHub Releases](https://github.com/StarrHuang/agent-hourglass/releases/latest) and pass the archive to the installer; see [deployment instructions](docs/deployment.md).
+Quit any older version before upgrading. The installer checks the download and installs the universal app in your Applications folder. The release is ad-hoc signed. Apple has not notarized it.
 
-## Data and privacy
+[Releases](https://github.com/StarrHuang/agent-uasge-hourglass/releases/latest) · [Installation, updates and source builds](docs/deployment.md) · [License Apache-2.0](LICENSE)
 
-Quota observations and subscription forecast history are stored locally on this Mac. The app does not upload personal quota history or conversation content. Codex token summaries use local usage metadata, not conversation text. Public reset-radar requests go to codex-reset.com and do not include personal quota or account data. Local files and existing sign-ins remain on this Mac when updating.
+<details>
+<summary>Homebrew</summary>
+
+```sh
+brew tap StarrHuang/agent-uasge-hourglass https://github.com/StarrHuang/agent-uasge-hourglass.git
+brew install --cask StarrHuang/agent-uasge-hourglass/agent-uasge-hourglass
+```
+
+</details>
+
+## What to watch
+
+- Compare the remaining balance and reset countdown across subscriptions. Select a provider to see its recorded quota curve.
+- The forecast uses your last seven days of observed activity by local hour. Quiet hours count differently from busy ones. Gaps in history can leave the forecast unknown.
+- Get an optional 22:00 local quota report. The Codex reset radar also flags a timed Tibo announcement or an expiring banked reset card. Cards require manual redemption.
+- Your quota history stays on this Mac. The app contacts codex-reset.com for public signals and GitHub for release checks.
+
+## Connect a subscription
+
+Sign in to Codex CLI, open the signed-in Antigravity desktop app, or explicitly connect the Claude Code status line in the subscriptions panel. Antigravity reports shared model-group quota. Hourly token counts are available for local Codex sessions.
 
 ## Credits and independence
 
-Agent 沙漏-Usage & reset bar is an independent community project, not affiliated with or endorsed by OpenAI, Google, Anthropic, Tibo, or codex-reset.com.
+Agent uasge Hourglass is an independent community project, not affiliated with or endorsed by OpenAI, Google, Anthropic, Tibo, or codex-reset.com.
 
 - [codex-reset.com](https://codex-reset.com/) provides the public reset radar and timeline.
 - The compact quota-card presentation was inspired by Tokei. No Tokei source code or artwork is included.

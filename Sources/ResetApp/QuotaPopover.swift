@@ -4,10 +4,13 @@ import ResetCore
 
 struct QuotaPopover: View {
     @ObservedObject var model: AppModel
+    @ObservedObject private var releases = GitHubReleaseCheckService.shared
     let openDashboard: () -> Void
-    @State private var rangeHours = 24.0
+    @State private var rangeHours = 168.0
+    @State private var historyProvider = "Codex"
     private let blue = ink.accent
     private let muted = ink.secondary
+    private let providerOrder = ["Codex", "Claude", "Antigravity"]
     private var analysis: QuotaHistoryAnalysis? {
         guard let window = model.mainWindow, let snapshot = model.snapshot else { return nil }
         return QuotaHistoryAnalysis.analyze(history: model.history, accountKey: snapshot.accountKey,
@@ -21,92 +24,49 @@ struct QuotaPopover: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 QuotaBrandBadge().frame(width: 26, height: 26)
-                Text("Agent 沙漏-Usage & reset bar").font(.system(size: 15, weight: .semibold))
+                Text("Agent uasge Hourglass").font(.system(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
-                Text(L("额度驾驶舱")).font(.system(size: 12)).foregroundStyle(muted)
-                Button(action: openDashboard) { Image(systemName: "arrow.up.right.square").frame(width: 28, height: 28).contentShape(Rectangle()) }
+                Text(L("多提供方额度")).font(.system(size: 12)).foregroundStyle(muted)
+                Button {
+                    model.page = "dashboard"
+                    openDashboard()
+                } label: { Image(systemName: "arrow.up.right.square").frame(width: 28, height: 28).contentShape(Rectangle()) }
                     .buttonStyle(.plain).help(L("打开完整驾驶舱")).accessibilityLabel(L("打开完整驾驶舱"))
             }.padding(.horizontal, 20).padding(.vertical, 12)
             Divider().overlay(.white.opacity(0.06))
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    providerOverview
+                    globalEventBanner
+                    providerHistoryChart
+                    if !model.hasAnyCurrentProviderReading { quickConnection }
                     if let window = model.mainWindow {
-                        if showsCompactTemporarySummary {
-                            compactQuotaOverview(window)
-                            if let error = model.error { Text(L(error)).font(.system(size: 12)).foregroundStyle(.orange).textSelection(.enabled) }
-                            compactTemporarySummary
-                        } else {
-                            QuotaOverview(model: model, compact: true)
-                            if let error = model.error { Text(L(error)).font(.system(size: 12)).foregroundStyle(.orange).textSelection(.enabled) }
-                            TemporaryResetBanner(advice: model.extraResetAdvice, pace: model.temporaryResetPace,
-                                                 window: window, now: model.now,
-                                                 observationError: model.radar?.observationError, compact: true,
-                                                 bankedCount: model.usableBankedCount, runwayLight: model.menuRunwayLight)
-                            if [.waiting, .unknown].contains(model.extraResetAdvice.state)
-                                || (model.extraResetAdvice.state == .stale && model.extraResetAdvice.summary == nil && model.extraResetAdvice.announcementAt == nil) {
-                                extraResetCard
-                            }
-                        }
-                        historyChart(window)
-                        changes
-                        BankedResetPanel(model: model, compact: true)
-                        ResetScheduleView(window: window, radar: model.radar, now: model.now,
-                                          history: model.history, accountKey: model.snapshot?.accountKey,
-                                          compact: true, quotaReadingFresh: model.liveRemainingPercent != nil)
-                        historicalCycles
-                        if !model.secondaryWindows.isEmpty {
-                            DisclosureGroup {
-                                ForEach(model.secondaryWindows) { auxiliary in
-                                    HStack { Text(windowDisplayName(auxiliary)); Spacer(); Text(L("{{0}}% 剩余", String(describing: number(100 - auxiliary.usedPercent)))) }.font(.system(size: 11)).foregroundStyle(muted).padding(.vertical, 5)
-                                }
-                            } label: {
-                                HStack { Text(L("辅助额度")); Spacer(); Text(model.secondaryWindows.map { "\($0.label.components(separatedBy: " · ").first ?? $0.bucketID) \(number(100 - $0.usedPercent))%" }.joined(separator: " · ")) }
-                                    .font(.system(size: 10)).foregroundStyle(muted)
-                            }.tint(muted)
-                        }
-                    } else {
-                        if let error = model.error { Text(L(error)).font(.system(size: 12)).foregroundStyle(.orange).textSelection(.enabled) }
-                        TemporaryResetBanner(advice: model.extraResetAdvice, pace: model.temporaryResetPace,
-                                             window: nil, now: model.now,
-                                             observationError: model.radar?.observationError, compact: true, bankedCount: model.usableBankedCount, runwayLight: model.menuRunwayLight)
-                        VStack(alignment: .leading, spacing: 13) {
-                            Text(model.refreshing ? L("正在读取 Codex 额度…") : L("等待 Codex 额度读数")).font(.system(size: 18, weight: .medium))
-                            Text(L("从真实账户读数开始采样，不填充过去历史。")).font(.system(size: 12)).foregroundStyle(muted)
-                        }.padding(20).popoverCard(blue)
-                        ResetScheduleView(window: nil, radar: model.radar, now: model.now,
-                                          history: model.history, accountKey: model.snapshot?.accountKey,
-                                          compact: true, quotaReadingFresh: model.liveRemainingPercent != nil)
-                    }
-                    Button {
-                        model.page = "antigravity"
-                        openDashboard()
-                    } label: {
-                        HStack {
-                            Label("Antigravity", systemImage: "gauge.with.dots.needle.33percent")
-                            Spacer()
-                            if let snapshot = model.antigravity, model.now.timeIntervalSince(snapshot.sampledAt) <= 600,
-                               let lowest = snapshot.quotas.compactMap(\.remainingPercent).min() {
-                                Text(L("最低剩余 {{0}}", number(lowest) + "%"))
-                                    .foregroundStyle(lowest <= 20 ? .orange : muted)
+                        DisclosureGroup(L("Codex 深度分析")) {
+                            if showsCompactTemporarySummary {
+                                compactQuotaOverview(window)
+                                compactTemporarySummary
                             } else {
-                                Text(L("尚无读数")).foregroundStyle(muted)
+                                QuotaOverview(model: model, compact: true)
+                                TemporaryResetBanner(advice: model.extraResetAdvice, pace: model.temporaryResetPace,
+                                                     window: window, now: model.now,
+                                                     observationError: model.radar?.observationError, compact: true,
+                                                     bankedCount: model.usableBankedCount, runwayLight: model.menuRunwayLight)
                             }
-                            Image(systemName: "chevron.right")
-                        }.padding(12).popoverCard(blue)
-                    }.buttonStyle(.plain).font(.system(size: 12))
+                            changes
+                            BankedResetPanel(model: model, compact: true)
+                            ResetScheduleView(window: window, radar: model.radar, now: model.now,
+                                              history: model.history, accountKey: model.snapshot?.accountKey,
+                                              compact: true, quotaReadingFresh: model.liveRemainingPercent != nil)
+                            historicalCycles
+                        }.font(.system(size: 11, weight: .medium)).tint(muted).padding(10).popoverCard(blue)
+                    }
                     Button {
                         model.page = "subscriptions"
                         openDashboard()
                     } label: {
-                        HStack {
-                            Label(L("订阅与晚报"), systemImage: "moon.stars")
-                            Spacer()
-                            Text("Codex · Antigravity · Claude").foregroundStyle(muted)
-                            Image(systemName: "chevron.right")
-                        }.padding(12).popoverCard(blue)
+                        HStack { Label(L("订阅与晚报"), systemImage: "moon.stars"); Spacer(); Image(systemName: "chevron.right") }
+                            .padding(11).popoverCard(blue)
                     }.buttonStyle(.plain).font(.system(size: 12))
-                    HourlyTokenPanel(report: model.tokenReport, loading: model.tokensLoading,
-                                     error: model.tokenError, compact: true)
                     Button(L("打开每小时模型明细 →")) {
                         model.page = "tokens"
                         openDashboard()
@@ -114,23 +74,220 @@ struct QuotaPopover: View {
                 }.padding(14)
             }
             Divider().overlay(.white.opacity(0.06))
-            HStack(spacing: 15) {
-                Button { Task { await model.refresh() } } label: { Label(model.refreshing ? L("读取中…") : L("刷新"), systemImage: "arrow.clockwise") }
-                    .disabled(model.refreshing)
-                Button(L("驾驶舱"), action: openDashboard)
-                Button(L("重置通知")) { model.page = "notifications"; openDashboard() }
-                Spacer()
-                Text(model.snapshot.map { L("更新 {{0}}", String(describing: clock($0.sampledAt))) } ?? L("尚无读数")).font(.system(size: 11, design: .monospaced)).foregroundStyle(muted)
-                Button(L("退出")) { NSApp.terminate(nil) }
-            }.buttonStyle(.plain).font(.system(size: 11)).padding(.horizontal, 20).padding(.vertical, 10)
+            VStack(spacing: 6) {
+                HStack(spacing: 12) {
+                    Button { Task { await model.refresh() } } label: { Label(model.refreshing ? L("读取中…") : L("刷新"), systemImage: "arrow.clockwise") }
+                        .disabled(model.refreshing)
+                    Button(L("驾驶舱")) { model.page = "dashboard"; openDashboard() }
+                    Spacer()
+                    Button(L("退出")) { NSApp.terminate(nil) }
+                }
+                HStack(spacing: 8) {
+                    if let release = releases.availableRelease {
+                        Link(L("可更新到 {{0}}", release.version), destination: release.url)
+                            .font(.system(size: 10, weight: .medium)).foregroundStyle(blue)
+                    }
+                    Spacer(minLength: 4)
+                    Text(latestProviderSample.map { L("更新 {{0}}", String(describing: clock($0))) } ?? L("尚无读数"))
+                        .font(.system(size: 10, design: .monospaced)).foregroundStyle(muted)
+                }
+            }.buttonStyle(.plain).font(.system(size: 11)).padding(.horizontal, 20).padding(.vertical, 9)
         }
-        .frame(width: 650, height: min(830, (NSScreen.main?.visibleFrame.height ?? 900) - 80))
+        .frame(width: 420, height: min(760, (NSScreen.main?.visibleFrame.height ?? 900) - 80))
         .foregroundStyle(.white).background(.ultraThinMaterial)
         .background(Color(red: 0.09, green: 0.115, blue: 0.15).opacity(0.8))
         .preferredColorScheme(.dark)
         .task { model.startMonitoring() }
-        .environment(\.timeZone, TimeZone(identifier: "Asia/Shanghai")!)
+        .environment(\.timeZone, .autoupdatingCurrent)
         .environment(\.locale, AppLanguage.locale)
+    }
+    private var providerOverview: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(L("三项服务额度与重置")).font(.system(size: 13, weight: .semibold))
+                Spacer()
+                Text(L("7 天模式预测到重置")).font(.system(size: 9)).foregroundStyle(muted)
+            }
+            ForEach(providerOrder, id: \.self) { provider in
+                providerCard(provider)
+            }
+        }
+    }
+    @ViewBuilder private var globalEventBanner: some View {
+        let advice = model.extraResetAdvice
+        if [.upcoming, .observation, .announced].contains(advice.state) {
+            Button {
+                model.page = "radar"
+                openDashboard()
+            } label: {
+                HStack(alignment: .center, spacing: 9) {
+                    Image(systemName: "sparkles").foregroundStyle(Color.orange)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L("Tibo 重置消息")).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                        Text(advice.summary ?? advice.targetName).font(.system(size: 10)).foregroundStyle(muted)
+                            .lineLimit(2).multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 2)
+                    Text(advice.deadline.map { L(ResetTimeDisplay.remaining(until: $0, now: model.now)) } ?? L("时间未明确"))
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(Color.orange)
+                        .lineLimit(1)
+                }
+                .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 11))
+                .overlay(RoundedRectangle(cornerRadius: 11).stroke(Color.orange.opacity(0.34), lineWidth: 1))
+            }.buttonStyle(.plain)
+        }
+    }
+    private func providerCard(_ provider: String) -> some View {
+        let row = model.providerSummaryRows[provider]
+        let light = row.map(model.runwayLight(for:)) ?? .unknown
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(provider).font(.system(size: 12, weight: .semibold))
+                Spacer()
+                if let row {
+                    Text(L("剩余 {{0}}", SubscriptionRow.points(row.point.remainingPercent) + "%"))
+                        .font(.system(size: 15, weight: .semibold, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(light.color)
+                } else {
+                    Text(L(model.providerStatusMessage(provider))).font(.system(size: 10)).foregroundStyle(muted)
+                        .lineLimit(1).truncationMode(.tail)
+                }
+            }
+            if let row {
+                Text(row.label).font(.system(size: 9)).foregroundStyle(muted).lineLimit(1).truncationMode(.tail)
+                HStack(alignment: .top, spacing: 5) {
+                    Image(systemName: "clock").font(.system(size: 9)).foregroundStyle(muted).padding(.top, 1)
+                    Text(resetSummary(row)).font(.system(size: 9, design: .monospaced)).foregroundStyle(muted).lineLimit(2)
+                }
+                HStack(alignment: .top, spacing: 5) {
+                    Image(systemName: "chart.line.uptrend.xyaxis").font(.system(size: 9)).foregroundStyle(blue).padding(.top, 1)
+                    Text(row.outlook).font(.system(size: 10)).foregroundStyle(.white.opacity(0.88)).lineLimit(2)
+                }
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ink.panel, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(light.color.opacity(row == nil ? 0.06 : 0.22), lineWidth: 1))
+    }
+    private func resetSummary(_ row: SubscriptionRow) -> String {
+        guard let reset = row.point.resetsAt else { return L("重置时间未知") }
+        guard reset > model.now else { return L("重置时间已到，等待新读数。") }
+        return L("距重置 {{0}}", L(ResetTimeDisplay.remaining(until: reset, now: model.now)))
+            + " · " + SubscriptionReport.localStamp(reset)
+    }
+    private var providerHistoryChart: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("提供方历史曲线 · 7 天")).font(.system(size: 13, weight: .semibold))
+            Picker(L("选择提供方"), selection: $historyProvider) {
+                ForEach(providerOrder, id: \.self) { provider in Text(provider).tag(provider) }
+            }.pickerStyle(.segmented).labelsHidden()
+            if historyProvider == "Codex", let window = model.mainWindow {
+                historyChart(window)
+            } else if let series = selectedProviderSeries {
+                nonCodexHistoryChart(series)
+            } else {
+                Text(L("所选提供方还没有历史采样；不会补造过去数据。"))
+                    .font(.system(size: 10)).foregroundStyle(muted).padding(.vertical, 22)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(12).popoverCard(blue)
+        .onAppear(perform: chooseInitialHistoryProvider)
+        .onChange(of: model.hasAnyCurrentProviderReading) { _, _ in chooseInitialHistoryProvider() }
+    }
+    private var selectedProviderSeries: ProviderHistorySeries? {
+        if historyProvider == "Codex", let window = model.mainWindow {
+            return model.providerHistorySeries.first { $0.key.provider == "Codex" && $0.key.window == window.id }
+        }
+        if let row = model.providerSummaryRows[historyProvider] {
+            return model.providerHistorySeries.first { $0.key == row.key }
+        }
+        return model.providerHistorySeries.first { $0.key.provider == historyProvider }
+    }
+    private func chooseInitialHistoryProvider() {
+        guard !model.providerHistorySeries.contains(where: { $0.key.provider == historyProvider }) else { return }
+        historyProvider = providerOrder.first(where: { provider in
+            model.providerHistorySeries.contains(where: { $0.key.provider == provider })
+        }) ?? "Codex"
+    }
+    private func nonCodexHistoryChart(_ series: ProviderHistorySeries) -> some View {
+        let start = model.now.addingTimeInterval(-7 * 24 * 3600)
+        let points = series.points.filter { $0.sampledAt >= start && $0.sampledAt <= model.now }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(series.label).font(.system(size: 10)).foregroundStyle(muted).lineLimit(1).truncationMode(.middle)
+            Chart {
+                ForEach(Array(points.enumerated()), id: \.offset) { _, point in
+                    LineMark(x: .value(L("时间"), point.sampledAt), y: .value(L("剩余"), point.remainingPercent),
+                             series: .value(L("窗口"), series.key.window))
+                        .interpolationMethod(.linear).foregroundStyle(blue).lineStyle(StrokeStyle(lineWidth: 2))
+                    PointMark(x: .value(L("时间"), point.sampledAt), y: .value(L("剩余"), point.remainingPercent))
+                        .foregroundStyle(blue).symbolSize(7)
+                }
+            }
+            .chartYScale(domain: 0...100)
+            .chartXScale(domain: start...model.now)
+            .chartYAxis { AxisMarks(values: [0, 25, 50, 75, 100]) { value in
+                AxisGridLine().foregroundStyle(.white.opacity(0.08))
+                AxisValueLabel { if let value = value.as(Int.self) { Text("\(value)%").font(.system(size: 8)).foregroundStyle(muted) } }
+            } }
+            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                AxisGridLine().foregroundStyle(.white.opacity(0.04))
+                AxisValueLabel(format: .dateTime.weekday(.abbreviated)).font(.system(size: 8)).foregroundStyle(muted)
+            } }
+            .frame(height: 120)
+            Text(points.count < 2 ? L("还没有足够样本绘制曲线。") : L("历史只包含本机实际收到的采样。"))
+                .font(.system(size: 9)).foregroundStyle(muted)
+        }
+    }
+    private var quickConnection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(L("首次连接三项服务")).font(.system(size: 13, weight: .semibold))
+                Spacer()
+                Text(L("没有额度读数")).font(.system(size: 9)).foregroundStyle(muted)
+            }
+            quickConnectionRow("Codex", detail: L("先登录本机 Codex CLI，再刷新读取账户额度。")) {
+                Task { await model.refresh() }
+            } button: {
+                Text(model.refreshing ? L("读取中…") : L("刷新"))
+            }
+            quickConnectionRow("Antigravity", detail: L("打开 Antigravity 桌面应用并登录，然后刷新。")) {
+                Task { await model.refreshAntigravity() }
+            } button: {
+                Text(model.antigravityLoading ? L("读取中…") : L("刷新"))
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(L("Claude Code 需显式开启状态栏桥接；现有命令会保留，并在写入前备份设置。"))
+                    .font(.system(size: 9)).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+                Button {
+                    Task { await model.connectClaudeBridge() }
+                } label: {
+                    Label(model.claudeBridgeConnecting ? L("连接中…") : L("连接 Claude Code 状态栏"), systemImage: "link")
+                        .font(.system(size: 10, weight: .medium))
+                }.buttonStyle(.plain).foregroundStyle(blue).disabled(model.claudeBridgeConnecting)
+                if let message = model.claudeBridgeMessage {
+                    Text(L(message)).font(.system(size: 9)).foregroundStyle(muted).textSelection(.enabled)
+                }
+            }.padding(.horizontal, 9).padding(.vertical, 7)
+        }
+        .padding(12).popoverCard(blue)
+    }
+    private func quickConnectionRow<Label: View>(_ provider: String, detail: String,
+                                                  action: @escaping () -> Void,
+                                                  @ViewBuilder button: () -> Label) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(provider).font(.system(size: 10, weight: .semibold))
+                Text(detail).font(.system(size: 9)).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 4)
+            Button(action: action, label: button).buttonStyle(.plain).font(.system(size: 10)).foregroundStyle(blue)
+        }.padding(.horizontal, 9).padding(.vertical, 7)
+    }
+    private var latestProviderSample: Date? {
+        model.currentSubscriptionRows.map(\.point.sampledAt).max() ?? model.snapshot?.sampledAt
     }
     private func compactQuotaOverview(_ window: QuotaWindow) -> some View {
         let deadlineSource = model.menuDeadlineExplanation ?? L("暂无有效未来截止")
@@ -163,7 +320,7 @@ struct QuotaPopover: View {
             if let deadline = model.menuDeadline {
                 HStack {
                     Spacer(minLength: 0)
-                    Text(L("截止 {{0}} · 北京时间", String(describing: stamp(deadline))))
+                    Text(L("截止 {{0}} · 本地时间", String(describing: stamp(deadline))))
                         .font(.system(size: 10, design: .monospaced)).foregroundStyle(muted).lineLimit(1)
                 }
             }
@@ -204,7 +361,7 @@ struct QuotaPopover: View {
             }
             HStack(spacing: 8) {
                 if let deadline = advice.deadline {
-                    Text(L("目标 {{0}} · 北京时间", String(describing: stamp(deadline))))
+                    Text(L("目标 {{0}} · 本地时间", String(describing: stamp(deadline))))
                         .font(.system(size: 10, design: .monospaced)).foregroundStyle(muted).lineLimit(1)
                 } else if let announcedAt = advice.announcementAt {
                     Text(L("公告 {{0}}", String(describing: stamp(announcedAt))))
@@ -295,12 +452,14 @@ struct QuotaPopover: View {
     }
     func historyChart(_ window: QuotaWindow) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) { Text(L("额度轨迹")).font(.system(size: 16, weight: .bold)); Text(L("按分钟聚合 · 剩余额度")).font(.system(size: 9)).foregroundStyle(muted) }
-                Spacer()
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) { Text(L("额度轨迹")).font(.system(size: 13, weight: .bold)); Text(L("按分钟聚合 · 剩余额度")).font(.system(size: 9)).foregroundStyle(muted) }
+                    Spacer()
+                }
                 Picker(L("时间范围"), selection: $rangeHours) {
                     Text("1h").tag(1.0); Text("6h").tag(6.0); Text("24h").tag(24.0); Text(L("1周")).tag(168.0); Text(L("1月")).tag(720.0); Text(L("1年")).tag(8760.0)
-                }.labelsHidden().pickerStyle(.segmented).tint(ink.accent).frame(width: 310)
+                }.labelsHidden().pickerStyle(.segmented).tint(ink.accent).frame(maxWidth: .infinity)
             }
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top) {
@@ -371,14 +530,18 @@ struct QuotaPopover: View {
     }
     func metric(_ title: String, _ value: String, color: Color) -> some View { VStack(alignment: .leading, spacing: 6) { Text(title).font(.system(size: 10)).foregroundStyle(muted); Text(value).font(.system(size: 21, weight: .bold, design: .rounded)).foregroundStyle(color) } }
     func clock(_ date: Date) -> String {
-        var style = Date.FormatStyle.dateTime.hour().minute()
-        style.locale = AppLanguage.locale; style.timeZone = TimeZone(identifier: "Asia/Shanghai")!
-        return date.formatted(style)
+        let formatter = DateFormatter()
+        formatter.locale = AppLanguage.locale
+        formatter.timeZone = .autoupdatingCurrent
+        formatter.dateFormat = "HH:mm zzz"
+        return formatter.string(from: date)
     }
     func shortDate(_ date: Date) -> String {
-        var style = Date.FormatStyle.dateTime.month(.twoDigits).day(.twoDigits)
-        style.locale = AppLanguage.locale; style.timeZone = TimeZone(identifier: "Asia/Shanghai")!
-        return date.formatted(style)
+        let formatter = DateFormatter()
+        formatter.locale = AppLanguage.locale
+        formatter.timeZone = .autoupdatingCurrent
+        formatter.dateFormat = "MM/dd"
+        return formatter.string(from: date)
     }
     func span(_ interval: TimeInterval) -> String { interval >= 86400 ? String(format: L("%.1f天"), interval / 86400) : String(format: "%.1fh", interval / 3600) }
 }

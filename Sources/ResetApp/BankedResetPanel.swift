@@ -70,7 +70,7 @@ struct BankedResetPanel: View {
                     DisclosureGroup(L("全部储备卡与情景假设")) {
                         VStack(alignment: .leading, spacing: 10) {
                             if let globalTarget {
-                                Text(L("情景：临时重置在 {{0}} 到账；它会覆盖当时余量，但不消耗未兑换的卡。", String(describing: L(ResetTimeDisplay.shanghai(globalTarget)))))
+                                Text(L("情景：临时重置在 {{0}} 到账；它会覆盖当时余量，但不消耗未兑换的卡。", String(describing: L(ResetTimeDisplay.local(globalTarget)))))
                                     .font(.system(size: 12)).foregroundStyle(ink.secondary).fixedSize(horizontal: false, vertical: true)
                             }
 
@@ -79,9 +79,9 @@ struct BankedResetPanel: View {
                                 if index < projected.entries.count - 1 { Divider().overlay(.white.opacity(0.05)) }
                             }
 
-                            Text(L("北京时间 UTC+8 · 到期是兑换截止，兑换后的额度有自己的周期。预测只看主额度并假定速度不变、按到期顺序手动用卡；兑换可能改变正常重置时间，刷新后以服务端为准。"))
+                            Text(L("设备本地时间 · 到期是兑换截止，兑换后的额度有自己的周期。预测只看主额度并假定速度不变、按到期顺序手动用卡；兑换可能改变正常重置时间，刷新后以服务端为准。"))
                                 .font(.system(size: 12)).foregroundStyle(ink.secondary).fixedSize(horizontal: false, vertical: true)
-                            Text(L("账户接口更新 ") + L(ResetTimeDisplay.shanghai(stored.sampledAt)))
+                            Text(L("账户接口更新 ") + L(ResetTimeDisplay.local(stored.sampledAt)))
                                 .font(.system(size: 12)).foregroundStyle(ink.secondary)
                         }
                         .padding(.top, 8)
@@ -118,8 +118,8 @@ struct BankedResetPanel: View {
                     .font(.system(size: 13, weight: .semibold))
                 Spacer()
                 Text(fresh
-                     ? L("最早 {{0}} 到期", String(describing: L(ResetTimeDisplay.shanghai(first.card.expiresAt))))
-                     : L("上次记录最早 {{0}} 到期", String(describing: L(ResetTimeDisplay.shanghai(first.card.expiresAt)))))
+                     ? L("最早 {{0}} 到期", String(describing: L(ResetTimeDisplay.local(first.card.expiresAt))))
+                     : L("上次记录最早 {{0}} 到期", String(describing: L(ResetTimeDisplay.local(first.card.expiresAt)))))
                     .font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(ink.secondary)
             }
             Text(L("需手动兑换；不会自动回补，也不会把卡额度叠加到当前余量。"))
@@ -127,7 +127,7 @@ struct BankedResetPanel: View {
 
             if fresh {
                 if let useAt = first.estimatedRedeemAt {
-                    Text(L("按此情景预计 {{0}} 需兑换最早到期的卡。", String(describing: L(ResetTimeDisplay.shanghai(useAt)))))
+                    Text(L("按此情景预计 {{0}} 需兑换最早到期的卡。", String(describing: L(ResetTimeDisplay.local(useAt)))))
                         .font(.system(size: 12, weight: .medium)).foregroundStyle(ink.secondary).fixedSize(horizontal: false, vertical: true)
                 } else if let balance = first.remainingAtExpiry {
                     Text(L("按此情景，到期时主额度约剩 {{0}}%；等耗尽再用可能来不及，需提前决定是否兑换。", String(describing: number(balance))))
@@ -150,7 +150,7 @@ struct BankedResetPanel: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(L("重置卡 {{0}}", String(describing: index + 1))).font(.system(size: 12, weight: .semibold))
                 Spacer()
-                Text(L("{{0}} 到期", String(describing: L(ResetTimeDisplay.shanghai(entry.card.expiresAt)))))
+                Text(L("{{0}} 到期", String(describing: L(ResetTimeDisplay.local(entry.card.expiresAt)))))
                     .font(.system(size: 12, design: .monospaced))
             }
             if fresh {
@@ -163,7 +163,7 @@ struct BankedResetPanel: View {
 
             if fresh {
                 if let useAt = entry.estimatedRedeemAt {
-                    Text(L("保持现速、每轮耗尽后用卡：预计 {{0}} 需兑换。", String(describing: L(ResetTimeDisplay.shanghai(useAt)))))
+                    Text(L("保持现速、每轮耗尽后用卡：预计 {{0}} 需兑换。", String(describing: L(ResetTimeDisplay.local(useAt)))))
                         .font(.system(size: 12)).foregroundStyle(ink.secondary)
                 } else if let balance = entry.remainingAtExpiry {
                     Text(L("按此情景，到期时主额度约剩 {{0}}%；等耗尽再用可能来不及，需提前决定是否兑换。", String(describing: number(balance))))
@@ -174,7 +174,7 @@ struct BankedResetPanel: View {
                 }
                 if globalTarget != nil,
                    let baseline = base.entries.first(where: { $0.id == entry.id }), baseline != entry {
-                    Text(baseline.estimatedRedeemAt.map { L("若临时重置未到账：预计 {{0}} 需兑换。", String(describing: L(ResetTimeDisplay.shanghai($0)))) }
+                    Text(baseline.estimatedRedeemAt.map { L("若临时重置未到账：预计 {{0}} 需兑换。", String(describing: L(ResetTimeDisplay.local($0)))) }
                          ?? L("若临时重置未到账：仍需留意到期前的兑换安排。"))
                         .font(.system(size: 12)).foregroundStyle(ink.secondary)
                 }

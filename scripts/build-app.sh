@@ -17,7 +17,7 @@ case "${1:-}" in
     ;;
   *) print -u2 'Usage: scripts/build-app.sh [--universal]'; exit 1 ;;
 esac
-app_path="$project_root/dist/Agent 沙漏-Usage & reset bar.app"
+app_path="$project_root/dist/Agent uasge Hourglass.app"
 mkdir -p "$app_path/Contents/MacOS" "$app_path/Contents/Resources"
 if [[ "${1:-}" == --universal ]]; then
   xcrun lipo -create "$arm_bin/ResetApp" "$intel_bin/ResetApp" -output "$app_path/Contents/MacOS/CodexReset"
@@ -26,14 +26,15 @@ else
 fi
 rm -f "$app_path/Contents/Resources/roadster.png"
 cp Sources/ResetApp/Resources/{en.json,ja.json,ko.json,antigravity-local.pem} "$app_path/Contents/Resources/"
+cp LICENSE "$app_path/Contents/Resources/LICENSE"
 ./scripts/build-icon.sh "$app_path/Contents/Resources"
 cat > "$app_path/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>local.codexreset.desktop</string>
-<key>CFBundleName</key><string>Agent 沙漏-Usage &amp; reset bar</string>
-<key>CFBundleDisplayName</key><string>Agent 沙漏-Usage &amp; reset bar</string>
+<key>CFBundleName</key><string>Agent uasge Hourglass</string>
+<key>CFBundleDisplayName</key><string>Agent uasge Hourglass</string>
 <key>CFBundleExecutable</key><string>CodexReset</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string><string>ja</string><string>ko</string></array>
@@ -42,6 +43,7 @@ cat > "$app_path/Contents/Info.plist" <<PLIST
 <key>CFBundleShortVersionString</key><string>$app_version</string>
 <key>CFBundleVersion</key><string>$app_version</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST

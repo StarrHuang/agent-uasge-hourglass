@@ -1,44 +1,47 @@
-<p align="center"><img src="assets/brand/app-icon.png" alt="Agent 沙漏-Usage & reset bar" width="112"></p>
+# Agent uasge Hourglass
 
-# Agent 沙漏-Usage & reset bar
+[English](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-macOS 原生菜单栏工具，查看 Codex 额度、本机 token 活动，以及 Codex、Antigravity 和 Claude Code 的订阅用量。集中呈现当前读数、近期消耗、重置时间，并按当地小时使用近七天记录预测各订阅的用量。可选在 Mac 当地时间 22:00 接收额度晚报。
+## 剩余额度能撑到下次重置吗？
 
-菜单栏下拉面板保留 **Codex usage 额度消耗曲线**。倒计时取正常周重置、有明确时间的 **Tibo reset** 公告和储备重置卡到期三者中最近的一项。储备卡需手动兑换。
+在 Mac 菜单栏同时看 Codex、Claude Code 和 Antigravity 的剩余额度，知道哪个窗口最先到期。
 
-**[English](README.md) · 简体中文 · [日本語](README.ja.md) · [한국어](README.ko.md)** · [下载 macOS 通用版](https://github.com/StarrHuang/agent-hourglass/releases/latest) · [安装与更新](docs/deployment.md)
+![使用模拟数据的主窗口与菜单栏](assets/preview/zh.jpg)
 
-需要 macOS 14+；通用版支持 Apple Silicon 和 Intel。Codex 功能需要安装并登录 Codex CLI。Antigravity 读数要求其桌面应用已打开并登录。Claude Code 读数为可选功能，可在应用的订阅页面中连接状态栏。
-
-## 用量与预测
-
-- **Codex 额度：**显示本机当前 Codex 登录账户返回的用量窗口，并区分有效、过期和不可用读数。
-- **Antigravity：**显示已登录的 Antigravity 桌面应用返回的模型组共享额度；这是模型组额度，不是逐模型 token 总量。
-- **Claude Code：**可选连接现有状态栏，以显示其报告的订阅窗口。启用连接时会保留已有状态栏内容。
-- **七天预测：**按过去七天当地各小时的实测消耗，估算到各订阅重置时的用量。数据缺失或不足时保留未知状态。
-- **22:00 晚报：**可选安排 macOS 当地时间通知；下一条排期使用最近可用读数。
-- **本机 Codex token 活动：**按小时和模型查看已记录的会话用量。Token 活动与订阅额度分开统计，也可能包含多个账户或供应商。
-- **重置雷达：**查看 [codex-reset.com](https://codex-reset.com/zh/) 的公开临时重置信号。全局信号不会改变个人额度，也不能证明个人账户已到账。
-
-## 安装与更新
-
-从公开仓库安装（无需登录 GitHub CLI）：
+## 安装到 macOS 14 或更高版本
 
 ```sh
-git clone https://github.com/StarrHuang/agent-hourglass.git
-cd agent-hourglass
-./scripts/install.sh
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.23.0/scripts/install.sh | bash
 ```
 
-已有克隆仓库时，先退出应用，再依次运行 `git pull --ff-only` 和 `./scripts/install.sh`。也可从 [GitHub Releases](https://github.com/StarrHuang/agent-hourglass/releases/latest) 下载 `AgentHourglass-macOS-universal.zip` 与 `SHA256SUMS`，并将压缩包交给安装脚本。详细选项见[部署说明](docs/deployment.md)。
+升级前先退出旧版。脚本校验下载文件后，把通用版应用装进个人“应用程序”文件夹。当前安装包使用临时签名，尚未经 Apple 公证。
 
-## 数据与隐私
+[下载](https://github.com/StarrHuang/agent-uasge-hourglass/releases/latest) · [安装、升级与源码构建](docs/deployment.md) · [许可证 Apache-2.0](LICENSE)
 
-额度观测和订阅预测历史保存在本机。应用不会上传个人额度历史或对话内容；Codex token 汇总读取本机会话用量元数据，不读取对话文本。公共重置雷达请求发送至 codex-reset.com，不包含个人额度或账户数据。更新应用不会清除本地文件或现有登录状态。
+<details>
+<summary>Homebrew</summary>
+
+```sh
+brew tap StarrHuang/agent-uasge-hourglass https://github.com/StarrHuang/agent-uasge-hourglass.git
+brew install --cask StarrHuang/agent-uasge-hourglass/agent-uasge-hourglass
+```
+
+</details>
+
+## 打开菜单栏，可以看到什么
+
+- 对照三个订阅的余量和重置倒计时，点选服务即可查看已记录的额度消耗曲线。
+- 按过去七天当地每个小时的实测消耗预测重置时余量，将休息和忙碌时段分别计入。历史覆盖不足时显示“未知”。
+- 可选在当地时间 22:00 收到额度晚报。Codex 重置雷达会标记已给出时间的 Tibo 临时重置和即将到期的储备卡。储备卡需要手动兑换。
+- 个人额度历史保存在本机。应用向 codex-reset.com 查询公开重置信号，向 GitHub 查询新版本。
+
+## 连接订阅
+
+按需登录 Codex CLI、打开已登录的 Antigravity 桌面端，或在订阅面板主动连接 Claude Code 状态栏。Antigravity 显示模型组共享额度，本机 Codex 会话另有分小时、分模型的 token 明细。
 
 ## 致谢与独立性
 
-Agent 沙漏-Usage & reset bar 是独立社区项目，与 OpenAI、Google、Anthropic、Tibo 或 codex-reset.com 无隶属或官方背书关系。
+Agent uasge Hourglass 是独立社区项目，与 OpenAI、Google、Anthropic、Tibo 或 codex-reset.com 无隶属或官方背书关系。
 
 - [codex-reset.com](https://codex-reset.com/zh/) 提供公共重置雷达与时间线。
 - 紧凑额度卡片呈现参考了 Tokei；不包含 Tokei 源码或美术素材。

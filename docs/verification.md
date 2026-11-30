@@ -29,7 +29,7 @@ For v0.18.0 presentation checks, use synthetic snapshots to confirm that the mai
 After building, render deterministic native UI proofs to temporary paths with the app's synthetic `--presentation-proof` mode:
 
 ```sh
-app='dist/Agent 沙漏-Usage & reset bar.app/Contents/MacOS/CodexReset'
+app='dist/Agent uasge Hourglass.app/Contents/MacOS/CodexReset'
 "$app" --presentation-proof /tmp/codexjet-dashboard.png --proof-state balanced
 "$app" --presentation-proof /tmp/codexjet-popover.png --proof-state balanced --popover
 "$app" --presentation-proof /tmp/codexjet-menu-label.png --proof-state balanced --menu-label --light

@@ -3,6 +3,13 @@ import Combine
 import ResetCore
 import AppKit
 
+struct ProviderHistorySeries: Identifiable, Sendable {
+    let key: UsageRhythmSeriesKey
+    let label: String
+    let points: [UsageRhythmPoint]
+    var id: UsageRhythmSeriesKey { key }
+}
+
 @MainActor
 final class AppModel: ObservableObject {
     @Published var snapshot: QuotaSnapshot?
@@ -27,8 +34,11 @@ final class AppModel: ObservableObject {
     @Published private(set) var antigravityLoading = false
     @Published private(set) var claude: AntigravityQuotaSnapshot?
     @Published private(set) var claudeError: String?
+    @Published private(set) var claudeBridgeConnecting = false
+    @Published private(set) var claudeBridgeMessage: String?
     @Published private(set) var subscriptionReport: SubscriptionReport?
     @Published private(set) var subscriptionHistoryError: String?
+    @Published private(set) var providerHistorySeries: [ProviderHistorySeries] = []
     private var claudeScope: String?
     private var antigravityScope: String?
     private let subscriptionHistory = SubscriptionHistory()
@@ -62,6 +72,32 @@ final class AppModel: ObservableObject {
         guard let snapshot, let window = mainWindow, snapshot.sampledAt <= now,
               now.timeIntervalSince(snapshot.sampledAt) <= 600 else { return nil }
         return 100 - window.usedPercent
+    }
+    var currentSubscriptionRows: [SubscriptionRow] {
+        (subscriptionReport?.rows ?? []).filter {
+            (-1...600).contains(now.timeIntervalSince($0.point.sampledAt))
+        }
+    }
+    var providerSummaryRows: [String: SubscriptionRow] {
+        Dictionary(uniqueKeysWithValues: SubscriptionReport.providers.compactMap { provider in
+            if provider == "Codex", liveRemainingPercent != nil,
+               let window = mainWindow,
+               let primary = currentSubscriptionRows.first(where: { $0.provider == provider && $0.key.window == window.id }) {
+                return (provider, primary)
+            }
+            guard let row = currentSubscriptionRows.filter({ $0.provider == provider })
+                .sorted(by: providerRowPrecedes).first else { return nil }
+            return (provider, row)
+        })
+    }
+    var hasAnyCurrentProviderReading: Bool { !currentSubscriptionRows.isEmpty }
+
+    func providerStatusMessage(_ provider: String) -> String {
+        switch provider {
+        case "Claude": claudeError ?? L("尚无有效读数")
+        case "Antigravity": antigravityError ?? L("尚无有效读数")
+        default: error ?? (refreshing ? L("正在读取…") : L("尚无有效读数"))
+        }
     }
     var usableBankedCount: Int {
         guard bankedError == nil, let bankedResets, bankedResets.accountKey == snapshot?.accountKey,
@@ -130,18 +166,99 @@ final class AppModel: ObservableObject {
         return DeadlinePace.evaluate(window: window, observedAt: snapshot.sampledAt, history: history,
             accountKey: snapshot.accountKey, deadline: menuDeadline, now: now)
     }
-    var menuRunwayLight: DeadlinePace.RunwayLight { menuPace?.runwayLight ?? .unknown }
+    private var menuFallbackRow: SubscriptionRow? {
+        guard liveRemainingPercent == nil else { return nil }
+        return currentSubscriptionRows.filter { $0.provider != "Codex" }.sorted(by: providerRowPrecedes).first
+    }
+    private func providerRowPrecedes(_ lhs: SubscriptionRow, _ rhs: SubscriptionRow) -> Bool {
+        let leftReset = lhs.point.resetsAt.flatMap { $0 > now ? $0 : nil }
+        let rightReset = rhs.point.resetsAt.flatMap { $0 > now ? $0 : nil }
+        if let leftReset, let rightReset, leftReset != rightReset { return leftReset < rightReset }
+        if leftReset != nil && rightReset == nil { return true }
+        if leftReset == nil && rightReset != nil { return false }
+        let leftRank = providerRiskRank(lhs), rightRank = providerRiskRank(rhs)
+        if leftRank != rightRank { return leftRank > rightRank }
+        if let left = lhs.forecast.estimatedExhaustionAt, let right = rhs.forecast.estimatedExhaustionAt, left != right {
+            return left < right
+        }
+        if let left = lhs.point.resetsAt, let right = rhs.point.resetsAt, left != right { return left < right }
+        return lhs.point.remainingPercent < rhs.point.remainingPercent
+    }
+    private func providerRiskRank(_ row: SubscriptionRow) -> Int {
+        if row.point.remainingPercent <= 0 || row.forecast.deadlineStatus == .short { return 3 }
+        if row.forecast.deadlineStatus == .unknown && row.point.remainingPercent <= 20 { return 2 }
+        if row.forecast.deadlineStatus == .enough && row.forecast.state == .qualified { return 2 }
+        if row.forecast.deadlineStatus == .enough { return 1 }
+        return 0
+    }
+    func runwayLight(for row: SubscriptionRow) -> DeadlinePace.RunwayLight {
+        if row.point.remainingPercent <= 0 || row.forecast.deadlineStatus == .short { return .red }
+        if row.forecast.deadlineStatus == .enough {
+            return row.forecast.state == .qualified ? .yellow : .green
+        }
+        if row.point.remainingPercent <= 20 { return .yellow }
+        return .unknown
+    }
+    private var codexRunwayLight: DeadlinePace.RunwayLight {
+        return menuPace?.runwayLight ?? .unknown
+    }
+    var menuRunwayLight: DeadlinePace.RunwayLight {
+        if let remaining = liveRemainingPercent {
+            if remaining <= 0 { return .red }
+            if codexRunwayLight != .unknown { return codexRunwayLight }
+            return remaining <= 20 ? .yellow : .unknown
+        }
+        if let row = menuFallbackRow { return runwayLight(for: row) }
+        return .unknown
+    }
+    private var menuRunwayExplanation: String {
+        if let remaining = liveRemainingPercent {
+            if remaining <= 0 { return L("红灯：Codex 本轮额度已用尽，等待账户重置。") }
+            if codexRunwayLight != .unknown { return codexRunwayLight.explanation }
+            if remaining <= 20 { return L("黄灯：Codex 本轮剩余不高（20% 或更低）；是否能撑到重置仍以有效速度样本为准。") }
+            return DeadlinePace.RunwayLight.unknown.explanation
+        }
+        guard let row = menuFallbackRow else { return DeadlinePace.RunwayLight.unknown.explanation }
+        if row.point.remainingPercent <= 0 { return L("红灯：该提供方额度已用尽，等待重置。") }
+        if row.forecast.deadlineStatus == .short { return L("红灯：7 天消耗模式预计在重置前用尽该提供方额度。") }
+        if row.forecast.deadlineStatus == .enough {
+            return row.forecast.state == .qualified
+                ? L("黄灯：7 天历史覆盖不完整，预测含有粗估。")
+                : L("绿灯：按 7 天消耗模式，预计能撑到该提供方重置。")
+        }
+        if row.point.remainingPercent <= 20 { return L("黄灯：该提供方剩余不高（20% 或更低）；查看重置倒计时。") }
+        return DeadlinePace.RunwayLight.unknown.explanation
+    }
     var menuBarTitle: String {
-        let current = liveRemainingPercent.map { number($0) + "%" } ?? "—%"
-        return current + menuDeadlineSuffix
+        if let remaining = liveRemainingPercent { return number(remaining) + "%" + menuDeadlineSuffix }
+        guard let row = menuFallbackRow else { return "—%" }
+        let deadline = row.point.resetsAt.flatMap { $0 > now ? " " + remainingDuration(until: $0) : nil } ?? ""
+        return number(row.point.remainingPercent) + "%" + deadline
     }
     var menuBarHelp: String {
-        guard let window = mainWindow, let snapshot else { return L("尚无账户额度读数；点击打开额度面板。") }
+        if let row = menuFallbackRow {
+            var lines = ["\(row.provider) · \(row.label) · " + L("剩余 {{0}}", SubscriptionRow.points(row.point.remainingPercent) + "%")]
+            if let reset = row.point.resetsAt {
+                if reset > now {
+                    lines.append(L("重置时间：") + SubscriptionReport.localStamp(reset) + L(" · 本地时间"))
+                    lines.append(L("距重置：") + L(ResetTimeDisplay.remaining(until: reset, now: now)))
+                } else { lines.append(L("重置时间已到，等待新读数。")) }
+            }
+            lines.append(L("7 天历史投影：") + row.outlook)
+            lines.append(menuRunwayExplanation)
+            return lines.joined(separator: "\n")
+        }
+        guard let window = mainWindow, let snapshot else {
+            if let snapshot, now.timeIntervalSince(snapshot.sampledAt) > 600 {
+                return L("最近的 Codex 读数已过期，正在寻找可用的其他提供方读数；点击打开额度面板。")
+            }
+            return L("尚无账户额度读数；点击打开额度面板。")
+        }
         let fresh = snapshot.sampledAt <= now && now.timeIntervalSince(snapshot.sampledAt) <= 600
         var lines = [L("当前本轮剩余：") + number(100 - window.usedPercent) + "%" + (fresh ? "" : L("（上次读数已过期；状态栏暂不显示当前额度）"))]
-        lines.append(menuRunwayLight.explanation)
+        lines.append(menuRunwayExplanation)
         if let target = menuDeadline {
-            lines.append(L("预测目标：") + (menuDeadlineExplanation ?? "") + " · " + L(ResetTimeDisplay.shanghai(target)) + L(" 北京时间"))
+            lines.append(L("预测目标：") + (menuDeadlineExplanation ?? "") + " · " + L(ResetTimeDisplay.local(target)) + L(" 本地时间"))
             lines.append(L("距目标：") + L(ResetTimeDisplay.remaining(until: target, now: now)))
         }
         if let pace = menuPace, [.tooSlow, .onTrack, .tooFast].contains(pace.state),
@@ -157,6 +274,11 @@ final class AppModel: ObservableObject {
         if hasTemporaryTarget { lines.append(L("有临时重置公告；到账时间以账户实际回补为准。")) }
         if usableBankedCount > 0 { lines.append(L("另有 {{0}} 张储备卡，需手动兑换；不计入本轮预计余量。下拉查看到期与衔接安排。", String(describing: usableBankedCount))) }
         return lines.joined(separator: "\n")
+    }
+    private func remainingDuration(until deadline: Date) -> String {
+        let hours = max(0, deadline.timeIntervalSince(now) / 3600)
+        if hours > 48 { return String(format: L("%.1f天"), hours / 24) }
+        return hours < 0.05 ? "<0.1h" : String(format: "%.1fh", hours)
     }
     var mainWindow: QuotaWindow? {
         snapshot?.windows.first(where: { $0.bucketID == "codex" && $0.durationMinutes == 10080 })
@@ -251,7 +373,7 @@ final class AppModel: ObservableObject {
             temporaryPace: temporaryResetPace, normalPace: normalPace, now: currentTime,
             bankedResets: bankedError == nil ? bankedResets : nil)
             ?? ResetReminder.banked(bankedError == nil ? bankedResets : nil, accountKey: snapshot?.accountKey, now: currentTime)
-        await reminders.reconcile(reminder, now: currentTime, runwayLight: menuRunwayLight)
+        await reminders.reconcile(reminder, now: currentTime, runwayLight: codexRunwayLight)
     }
     func refreshTokens() async {
         guard !tokensLoading else { return }
@@ -315,6 +437,31 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Explicit opt-in: adds the documented Claude Code status-line capture hook and preserves its existing command.
+    func connectClaudeBridge() async {
+        guard !claudeBridgeConnecting else { return }
+        claudeBridgeConnecting = true
+        claudeBridgeMessage = nil
+        defer { claudeBridgeConnecting = false }
+        do {
+            try await Task.detached { try ClaudeSubscriptionClient.enableBridge() }.value
+            claudeBridgeMessage = L("已连接。在 Claude Code 中进行下一次对话后，这里会显示订阅额度。")
+            await refresh()
+        } catch {
+            claudeBridgeMessage = SubscriptionReport.claudeMessage(error)
+        }
+    }
+
+    /// Used only by deterministic presentation proofs; it does not read or write account settings or history files.
+    func setPresentationProviders(claude: AntigravityQuotaSnapshot,
+                                  antigravity: AntigravityQuotaSnapshot,
+                                  rows: [SubscriptionRow], series: [ProviderHistorySeries]) {
+        self.claude = claude
+        self.antigravity = antigravity
+        subscriptionReport = SubscriptionReport(generatedAt: now, rows: rows)
+        providerHistorySeries = series
+    }
+
     /// Codex 优先使用已积累的账户历史，其他订阅使用独立的本机采样。
     private func updateSubscriptionReport() async {
         let clock = Date(), zone = TimeZone.current
@@ -367,6 +514,10 @@ final class AppModel: ObservableObject {
                                        forecast: UsageRhythm.evaluate(series: series, now: clock, deadline: entry.point.resetsAt, timeZone: zone))
             }
         }.value
+        providerHistorySeries = input.map { entry in
+            ProviderHistorySeries(key: entry.key, label: entry.label,
+                                  points: (samples[entry.key] ?? [entry.point]).sorted { $0.sampledAt < $1.sampledAt })
+        }
         let report = SubscriptionReport(generatedAt: clock, rows: rows)
         subscriptionReport = report
         if monitor != nil { await evening.schedule(report: report) }

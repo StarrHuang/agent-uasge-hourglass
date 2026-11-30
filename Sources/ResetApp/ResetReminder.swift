@@ -96,7 +96,7 @@ struct ResetReminder: Codable, Equatable, Sendable, Identifiable {
                 && stored.cards.contains { $0.expiresAt > now }
         } ?? false
         let multiplier = paceIsEligible && !(hasBanked && pace?.state == .tooFast) ? pace?.speedMultiplier : nil
-        var detail = deadline.map { L("{{0}} · 上海时间\n", String(describing: dateText($0))) } ?? ""
+        var detail = deadline.map { L("{{0}} · 本地时间\n", String(describing: dateText($0))) } ?? ""
         detail += basis
         if let deadline { detail += L(" · 还有 ") + L(ResetTimeDisplay.remaining(until: deadline, now: now)) }
         if let note = advice.conversionNote { detail += "\n" + note }
@@ -136,7 +136,7 @@ struct ResetReminder: Codable, Equatable, Sendable, Identifiable {
         let stage = seconds <= 1800 ? "30m" : seconds <= 7200 ? "2h" : "early"
         return ResetReminder(id: "banked-\(stored.accountKey)-\(card.id)|\(Int(card.expiresAt.timeIntervalSince1970))|\(stage)",
             title: L("储备重置卡即将到期，记得安排兑换"),
-            detail: L("最早一张 {{0}} 到期（北京时间），还有 {{1}}。\n这是手动兑换截止；兑换后主额度恢复到 100%，不叠加剩余额度。打开额度驾驶舱查看按现速预计的兑换时机；临时全局重置可能覆盖余量，但不会消耗未兑换的卡。", String(describing: dateText(card.expiresAt)), String(describing: L(ResetTimeDisplay.remaining(until: card.expiresAt, now: now)))),
+            detail: L("最早一张 {{0}} 到期（本地时间），还有 {{1}}。\n这是手动兑换截止；兑换后主额度恢复到 100%，不叠加剩余额度。打开额度驾驶舱查看按现速预计的兑换时机；临时全局重置可能覆盖余量，但不会消耗未兑换的卡。", String(describing: dateText(card.expiresAt)), String(describing: L(ResetTimeDisplay.remaining(until: card.expiresAt, now: now)))),
             deadline: card.expiresAt, expiresAt: card.expiresAt, accelerate: false)
     }
 
@@ -149,8 +149,8 @@ struct ResetReminder: Codable, Equatable, Sendable, Identifiable {
     static func dateText(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = AppLanguage.locale
-        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")!
-        formatter.dateFormat = L("M月d日 HH:mm")
+        formatter.timeZone = .autoupdatingCurrent
+        formatter.dateFormat = "M/d HH:mm zzz"
         return formatter.string(from: date)
     }
 }

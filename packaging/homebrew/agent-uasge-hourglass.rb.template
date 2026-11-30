@@ -1,0 +1,13 @@
+cask "agent-uasge-hourglass" do
+  version "RELEASE_VERSION"
+  sha256 "RELEASE_SHA256"
+
+  url "https://github.com/StarrHuang/agent-uasge-hourglass/releases/download/v#{version}/AgentUasgeHourglass-macOS-universal.zip"
+  name "Agent uasge Hourglass"
+  desc "Menu bar quota and reset countdown for Codex, Antigravity, and Claude Code"
+  homepage "https://github.com/StarrHuang/agent-uasge-hourglass"
+
+  depends_on macos: ">= :sonoma"
+
+  app "Agent uasge Hourglass.app"
+end

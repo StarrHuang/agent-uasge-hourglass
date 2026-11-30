@@ -1,30 +1,28 @@
-# Install and update Agent 沙漏-Usage & reset bar
+# Install and update Agent uasge Hourglass
 
-The app requires macOS 14 or later. `AgentHourglass-macOS-universal.zip` contains the app for Apple Silicon and Intel Macs. Releases are ad-hoc signed and are not notarized with an Apple Developer ID.
+The app requires macOS 14 or later. `AgentUasgeHourglass-macOS-universal.zip` contains the app for Apple Silicon and Intel Macs. Releases are ad-hoc signed and are not notarized with an Apple Developer ID.
 
 ## Install and update
 
-Clone the public repository and run the installer. It downloads the public release archive and checksum directly; GitHub CLI and GitHub sign-in are not required.
+Run the installer from Terminal. It downloads the public release and verifies its checksum without requiring a GitHub sign-in.
 
 ```sh
-git clone https://github.com/StarrHuang/agent-hourglass.git
-cd agent-hourglass
-./scripts/install.sh
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.23.0/scripts/install.sh | bash
 ```
 
-For an existing clone, quit Agent 沙漏-Usage & reset bar, update the checkout, and rerun the installer:
+For an existing clone, quit Agent uasge Hourglass, update the checkout, and rerun the installer:
 
 ```sh
 git pull --ff-only
 ./scripts/install.sh
 ```
 
-The installer checks the release checksum, app signature, and CPU architecture, then installs to `~/Applications/Agent 沙漏-Usage & reset bar.app`. It refuses to update while the app is running. The app's local data and existing service sign-ins are stored separately from the app bundle.
+The installer checks the release SHA-256, expected app bundle identity, ad-hoc signature, and CPU architecture, then installs to `~/Applications/Agent uasge Hourglass.app`. It refuses to update while the app is running. The app's local data and existing service sign-ins are stored separately from the app bundle.
 
 To install a release archive you downloaded manually, keep `SHA256SUMS` beside the ZIP and run:
 
 ```sh
-./scripts/install.sh --archive /path/to/AgentHourglass-macOS-universal.zip
+./scripts/install.sh --archive /path/to/AgentUasgeHourglass-macOS-universal.zip
 ```
 
 Other options: `--destination DIRECTORY` chooses the install folder; `--no-launch` installs without opening the app.
@@ -36,10 +34,10 @@ Codex features require Codex CLI installed and signed in. Antigravity readings r
 Install Xcode or Command Line Tools with Swift 6, clone the public repository, and build:
 
 ```sh
-git clone https://github.com/StarrHuang/agent-hourglass.git
-cd agent-hourglass
+git clone https://github.com/StarrHuang/agent-uasge-hourglass.git
+cd agent-uasge-hourglass
 ./scripts/build-app.sh
-open 'dist/Agent 沙漏-Usage & reset bar.app'
+open 'dist/Agent uasge Hourglass.app'
 ```
 
 To build the universal app and package a release locally:
@@ -53,33 +51,31 @@ The release archive and checksum are written under `dist/`. Published release ar
 
 ---
 
-# 安装与更新 Agent 沙漏-Usage & reset bar（简体中文）
+# 安装与更新 Agent uasge Hourglass（简体中文）
 
-应用需要 macOS 14 或更新版本。`AgentHourglass-macOS-universal.zip` 支持 Apple Silicon 和 Intel。发布包使用 ad-hoc 签名，尚未使用 Apple Developer ID 公证。
+应用需要 macOS 14 或更新版本。`AgentUasgeHourglass-macOS-universal.zip` 支持 Apple Silicon 和 Intel。发布包使用 ad-hoc 签名，尚未使用 Apple Developer ID 公证。
 
 ## 安装与更新
 
-克隆公开仓库并运行安装器。安装器会直接下载公开 Release 压缩包和校验文件，无需 GitHub CLI 或登录 GitHub。
+在终端运行下列命令。安装器会下载公开发布包并校验，无需登录 GitHub。
 
 ```sh
-git clone https://github.com/StarrHuang/agent-hourglass.git
-cd agent-hourglass
-./scripts/install.sh
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.23.0/scripts/install.sh | bash
 ```
 
-已有克隆仓库时，退出 Agent 沙漏-Usage & reset bar，更新代码后重新运行安装器：
+已有克隆仓库时，退出 Agent uasge Hourglass，更新代码后重新运行安装器：
 
 ```sh
 git pull --ff-only
 ./scripts/install.sh
 ```
 
-安装器会校验 Release 校验和、应用签名和 CPU 架构，并安装到 `~/Applications/Agent 沙漏-Usage & reset bar.app`。应用运行时不会执行更新。应用数据和服务登录状态保存在应用包之外。
+安装器会校验 Release SHA-256、应用包身份、ad-hoc 签名和 CPU 架构，并安装到 `~/Applications/Agent uasge Hourglass.app`。应用运行时不会执行更新。应用数据和服务登录状态保存在应用包之外。
 
 若已手动下载 Release 压缩包，请将 `SHA256SUMS` 与 ZIP 放在同一目录，再运行：
 
 ```sh
-./scripts/install.sh --archive /path/to/AgentHourglass-macOS-universal.zip
+./scripts/install.sh --archive /path/to/AgentUasgeHourglass-macOS-universal.zip
 ```
 
 其他选项：`--destination DIRECTORY` 指定安装目录；`--no-launch` 安装后不自动打开应用。
@@ -91,10 +87,10 @@ Codex 功能需要安装并登录 Codex CLI。Antigravity 读数要求 Antigravi
 安装包含 Swift 6 的 Xcode 或 Command Line Tools，克隆公开仓库后构建：
 
 ```sh
-git clone https://github.com/StarrHuang/agent-hourglass.git
-cd agent-hourglass
+git clone https://github.com/StarrHuang/agent-uasge-hourglass.git
+cd agent-uasge-hourglass
 ./scripts/build-app.sh
-open 'dist/Agent 沙漏-Usage & reset bar.app'
+open 'dist/Agent uasge Hourglass.app'
 ```
 
 要构建通用版并在本机打包：
@@ -108,33 +104,31 @@ open 'dist/Agent 沙漏-Usage & reset bar.app'
 
 ---
 
-# Agent 沙漏-Usage & reset bar のインストールと更新（日本語）
+# Agent uasge Hourglass のインストールと更新（日本語）
 
-macOS 14 以降が必要です。`AgentHourglass-macOS-universal.zip` は Apple Silicon と Intel の両方に対応します。リリースは ad-hoc 署名で、Apple Developer ID による公証はありません。
+macOS 14 以降が必要です。`AgentUasgeHourglass-macOS-universal.zip` は Apple Silicon と Intel の両方に対応します。リリースは ad-hoc 署名で、Apple Developer ID による公証はありません。
 
 ## インストールと更新
 
-公開リポジトリをクローンしてインストーラーを実行します。インストーラーは公開リリースのアーカイブとチェックサムを直接ダウンロードするため、GitHub CLI や GitHub へのサインインは不要です。
+ターミナルでインストーラを実行します。公開リリースを取得してチェックサムを検証します。GitHub へのログインは不要です。
 
 ```sh
-git clone https://github.com/StarrHuang/agent-hourglass.git
-cd agent-hourglass
-./scripts/install.sh
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.23.0/scripts/install.sh | bash
 ```
 
-既存のクローンを更新する場合は、Agent 沙漏-Usage & reset bar を終了し、チェックアウトを更新してインストーラーを再実行します。
+既存のクローンを更新する場合は、Agent uasge Hourglass を終了し、チェックアウトを更新してインストーラーを再実行します。
 
 ```sh
 git pull --ff-only
 ./scripts/install.sh
 ```
 
-インストーラーはリリースのチェックサム、アプリ署名、CPU アーキテクチャを確認し、`~/Applications/Agent 沙漏-Usage & reset bar.app` にインストールします。アプリが起動中の場合は更新しません。アプリデータとサービスのサインイン情報はアプリバンドル外に保存されます。
+インストーラーはリリースの SHA-256、アプリバンドルの識別情報、ad-hoc 署名、CPU アーキテクチャを確認し、`~/Applications/Agent uasge Hourglass.app` にインストールします。アプリが起動中の場合は更新しません。アプリデータとサービスのサインイン情報はアプリバンドル外に保存されます。
 
 リリースアーカイブを手動でダウンロードした場合は、`SHA256SUMS` を ZIP と同じフォルダーに置いて、次を実行します。
 
 ```sh
-./scripts/install.sh --archive /path/to/AgentHourglass-macOS-universal.zip
+./scripts/install.sh --archive /path/to/AgentUasgeHourglass-macOS-universal.zip
 ```
 
 その他のオプション：`--destination DIRECTORY` はインストール先を指定し、`--no-launch` はインストール後にアプリを起動しません。
@@ -146,10 +140,10 @@ Codex 機能には Codex CLI のインストールとサインインが必要で
 Swift 6 を含む Xcode または Command Line Tools を用意し、公開リポジトリをクローンしてビルドします。
 
 ```sh
-git clone https://github.com/StarrHuang/agent-hourglass.git
-cd agent-hourglass
+git clone https://github.com/StarrHuang/agent-uasge-hourglass.git
+cd agent-uasge-hourglass
 ./scripts/build-app.sh
-open 'dist/Agent 沙漏-Usage & reset bar.app'
+open 'dist/Agent uasge Hourglass.app'
 ```
 
 ユニバーサル版をビルドしてローカルでパッケージする場合：
@@ -163,33 +157,31 @@ open 'dist/Agent 沙漏-Usage & reset bar.app'
 
 ---
 
-# Agent 沙漏-Usage & reset bar 설치 및 업데이트 (한국어)
+# Agent uasge Hourglass 설치 및 업데이트 (한국어)
 
-macOS 14 이상이 필요합니다. `AgentHourglass-macOS-universal.zip`은 Apple Silicon과 Intel Mac을 모두 지원합니다. 릴리스는 ad-hoc 서명되어 있으며 Apple Developer ID 공증은 되지 않았습니다.
+macOS 14 이상이 필요합니다. `AgentUasgeHourglass-macOS-universal.zip`은 Apple Silicon과 Intel Mac을 모두 지원합니다. 릴리스는 ad-hoc 서명되어 있으며 Apple Developer ID 공증은 되지 않았습니다.
 
 ## 설치 및 업데이트
 
-공개 저장소를 복제한 뒤 설치 프로그램을 실행합니다. 설치 프로그램은 공개 릴리스 압축 파일과 체크섬을 직접 내려받으므로 GitHub CLI나 GitHub 로그인이 필요하지 않습니다.
+터미널에서 설치 스크립트를 실행하세요. GitHub 로그인 없이 공개 릴리스를 내려받고 체크섬을 검증합니다.
 
 ```sh
-git clone https://github.com/StarrHuang/agent-hourglass.git
-cd agent-hourglass
-./scripts/install.sh
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.23.0/scripts/install.sh | bash
 ```
 
-기존 복제본을 업데이트할 때는 Agent 沙漏-Usage & reset bar를 종료하고 체크아웃을 업데이트한 다음 설치 프로그램을 다시 실행합니다.
+기존 복제본을 업데이트할 때는 Agent uasge Hourglass를 종료하고 체크아웃을 업데이트한 다음 설치 프로그램을 다시 실행합니다.
 
 ```sh
 git pull --ff-only
 ./scripts/install.sh
 ```
 
-설치 프로그램은 릴리스 체크섬, 앱 서명, CPU 아키텍처를 확인한 뒤 `~/Applications/Agent 沙漏-Usage & reset bar.app`에 설치합니다. 앱이 실행 중이면 업데이트하지 않습니다. 앱 데이터와 서비스 로그인 정보는 앱 번들 외부에 저장됩니다.
+설치 프로그램은 릴리스 SHA-256, 앱 번들 식별 정보, ad-hoc 서명, CPU 아키텍처를 확인한 뒤 `~/Applications/Agent uasge Hourglass.app`에 설치합니다. 앱이 실행 중이면 업데이트하지 않습니다. 앱 데이터와 서비스 로그인 정보는 앱 번들 외부에 저장됩니다.
 
 릴리스 압축 파일을 직접 다운로드했다면 `SHA256SUMS`를 ZIP과 같은 폴더에 둔 다음 아래 명령을 실행합니다.
 
 ```sh
-./scripts/install.sh --archive /path/to/AgentHourglass-macOS-universal.zip
+./scripts/install.sh --archive /path/to/AgentUasgeHourglass-macOS-universal.zip
 ```
 
 추가 옵션: `--destination DIRECTORY`는 설치 폴더를 지정하고, `--no-launch`는 설치 후 앱을 열지 않습니다.
@@ -201,10 +193,10 @@ Codex 기능에는 Codex CLI 설치와 로그인이 필요합니다. Antigravity
 Swift 6이 포함된 Xcode 또는 Command Line Tools를 설치한 뒤 공개 저장소를 복제하고 빌드합니다.
 
 ```sh
-git clone https://github.com/StarrHuang/agent-hourglass.git
-cd agent-hourglass
+git clone https://github.com/StarrHuang/agent-uasge-hourglass.git
+cd agent-uasge-hourglass
 ./scripts/build-app.sh
-open 'dist/Agent 沙漏-Usage & reset bar.app'
+open 'dist/Agent uasge Hourglass.app'
 ```
 
 유니버설 앱을 빌드하고 로컬에서 패키징하려면 다음을 실행합니다.

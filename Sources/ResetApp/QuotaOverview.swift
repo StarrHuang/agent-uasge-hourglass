@@ -80,7 +80,7 @@ struct QuotaOverview: View {
             if let deadline = model.menuDeadline {
                 HStack {
                     Spacer(minLength: 0)
-                    Text(L("截止 {{0}} · 北京时间", String(describing: stamp(deadline))))
+                    Text(L("截止 {{0}} · 本地时间", String(describing: stamp(deadline))))
                         .font(.system(size: 12, design: .monospaced)).foregroundStyle(ink.secondary)
                         .lineLimit(1).minimumScaleFactor(0.8)
                 }
@@ -102,7 +102,7 @@ struct QuotaOverview: View {
                     Text(L("正常订阅重置")).font(.system(size: 12, weight: .medium)).foregroundStyle(ink.secondary)
                     Spacer()
                     Text(countdown(reset, now: model.now)).font(.system(size: 12, design: .monospaced))
-                    Text(L("{{0}} · 北京时间", String(describing: stamp(reset))))
+                    Text(L("{{0}} · 本地时间", String(describing: stamp(reset))))
                         .font(.system(size: 12, design: .monospaced)).foregroundStyle(ink.secondary)
                 }
             }

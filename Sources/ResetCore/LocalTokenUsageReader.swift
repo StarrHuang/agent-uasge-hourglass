@@ -29,7 +29,7 @@ public actor LocalTokenUsageReader {
                 calendar: Calendar? = nil, fileManager: FileManager = .default) {
         self.sessionsRoot = sessionsRoot
         self.archivedSessionsRoot = archivedSessionsRoot
-        self.calendar = calendar ?? Self.shanghaiCalendar
+        self.calendar = calendar ?? Self.localCalendar
         self.fileManager = fileManager
     }
 
@@ -405,9 +405,9 @@ public actor LocalTokenUsageReader {
         return nextDay > cutoff && day <= now
     }
 
-    private static var shanghaiCalendar: Calendar {
+    private static var localCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        calendar.timeZone = .autoupdatingCurrent
         return calendar
     }
 }

@@ -1,24 +1,35 @@
 import SwiftUI
 
-/// 品牌时钟的单一几何源；应用图标、通知、侧栏和菜单栏共用。
+/// 在图标、菜单栏、侧栏和提醒中共用同一个沙漏轮廓。
 struct QuotaBrandMark: View {
     var tint: Color = Color(red: 0.09, green: 0.19, blue: 0.17)
 
     var body: some View {
-        GeometryReader { geometry in
-            let side = min(geometry.size.width, geometry.size.height)
-            ZStack {
-                Circle().trim(from: 0.16, to: 1)
-                    .stroke(tint, style: StrokeStyle(lineWidth: side * 0.105, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .padding(side * 0.105)
-                Path { path in
-                    path.move(to: CGPoint(x: side * 0.50, y: side * 0.28))
-                    path.addLine(to: CGPoint(x: side * 0.50, y: side * 0.50))
-                    path.addLine(to: CGPoint(x: side * 0.69, y: side * 0.50))
-                }
-                .stroke(tint, style: StrokeStyle(lineWidth: side * 0.085, lineCap: .round, lineJoin: .round))
-            }.frame(width: side, height: side)
+        Canvas { context, size in
+            let side = min(size.width, size.height)
+            context.translateBy(x: (size.width - side) / 2, y: (size.height - side) / 2)
+            context.scaleBy(x: side / 100, y: side / 100)
+            var glass = Path()
+            glass.move(to: CGPoint(x: 20, y: 10))
+            glass.addLine(to: CGPoint(x: 80, y: 10))
+            glass.move(to: CGPoint(x: 23, y: 11))
+            glass.addQuadCurve(to: CGPoint(x: 43, y: 43), control: CGPoint(x: 23, y: 32))
+            glass.addQuadCurve(to: CGPoint(x: 43, y: 57), control: CGPoint(x: 55, y: 50))
+            glass.addQuadCurve(to: CGPoint(x: 23, y: 89), control: CGPoint(x: 23, y: 68))
+            glass.move(to: CGPoint(x: 77, y: 11))
+            glass.addQuadCurve(to: CGPoint(x: 57, y: 43), control: CGPoint(x: 77, y: 32))
+            glass.addQuadCurve(to: CGPoint(x: 57, y: 57), control: CGPoint(x: 45, y: 50))
+            glass.addQuadCurve(to: CGPoint(x: 77, y: 89), control: CGPoint(x: 77, y: 68))
+            glass.move(to: CGPoint(x: 20, y: 90))
+            glass.addLine(to: CGPoint(x: 80, y: 90))
+            context.stroke(glass, with: .color(tint),
+                           style: StrokeStyle(lineWidth: 7.5, lineCap: .round, lineJoin: .round))
+            var sand = Path()
+            sand.move(to: CGPoint(x: 31, y: 87))
+            sand.addQuadCurve(to: CGPoint(x: 50, y: 69), control: CGPoint(x: 38, y: 75))
+            sand.addQuadCurve(to: CGPoint(x: 69, y: 87), control: CGPoint(x: 62, y: 75))
+            sand.closeSubpath()
+            context.fill(sand, with: .color(tint))
         }.accessibilityHidden(true)
     }
 }

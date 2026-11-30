@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "Agent 沙漏-Usage & reset bar",
+    name: "Agent uasge Hourglass",
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "ResetCore", targets: ["ResetCore"]),

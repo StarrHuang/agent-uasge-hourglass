@@ -29,15 +29,15 @@ struct AntigravityPanel: View {
                         }
                         if let reset = quota.resetsAt, !quota.disabled {
                             if reset > model.now {
-                                Text(L("距重置 {{0}} · {{1}} 北京时间",
-                                       L(ResetTimeDisplay.remaining(until: reset, now: model.now)), L(ResetTimeDisplay.shanghai(reset))))
+                                Text(L("距重置 {{0}} · {{1}} 本地时间",
+                                       L(ResetTimeDisplay.remaining(until: reset, now: model.now)), L(ResetTimeDisplay.local(reset))))
                             } else {
                                 Text(L("重置时间已到，等待新读数。"))
                             }
                         }
                     }.font(.caption).frame(maxWidth: .infinity, alignment: .leading).padding(15).card()
                 }
-                Text(L("更新 {{0}}", L(ResetTimeDisplay.shanghai(snapshot.sampledAt))))
+                Text(L("更新 {{0}}", L(ResetTimeDisplay.local(snapshot.sampledAt))))
                     .font(.caption).foregroundStyle(ink.secondary)
             } else {
                 Text(L(model.antigravityLoading ? "读取中…" : model.antigravityError ?? "尚无读数"))

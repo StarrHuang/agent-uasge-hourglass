@@ -22,9 +22,9 @@ struct ExtraResetAdvice {
     var conversionNote: String? {
         guard let conversion else { return nil }
         let zoneLabel = conversion.sourceZone == "announcement-relative" ? L("发帖时刻与相对时长") : conversion.sourceZone
-        var note = L("按原文 {{0}} 换算：{{1}} 前（北京时间 UTC+8）。", String(describing: zoneLabel), String(describing: L(ResetTimeDisplay.shanghai(conversion.deadline))))
+        var note = L("按原文 {{0}} 换算：{{1}} 前（设备本地时间）。", String(describing: zoneLabel), String(describing: L(ResetTimeDisplay.local(conversion.deadline))))
         if let alternate = conversion.alternateDeadline {
-            note += L("原文若泛指太平洋当地时间，则为 {{0}} 前；两种解释请留意。", String(describing: L(ResetTimeDisplay.shanghai(alternate))))
+            note += L("原文若泛指太平洋当地时间，则为 {{0}} 前；两种解释请留意。", String(describing: L(ResetTimeDisplay.local(alternate))))
         }
         return note
     }

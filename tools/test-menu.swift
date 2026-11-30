@@ -24,6 +24,58 @@ import ResetCore
             }
         }
         check(model.menuBarTitle == "—%", "no account does not invent quota")
+        func providerRow(_ provider: String, remaining: Double, reset: Date, sampleAt: Date = now,
+                         forecastState: UsageRhythmProjection.State = .unknown,
+                         deadlineStatus: UsageRhythmProjection.DeadlineStatus = .unknown) -> SubscriptionRow {
+            let key = UsageRhythmSeriesKey(provider: provider, account: provider + "-fixture", window: "primary")
+            let point = UsageRhythmPoint(sampledAt: sampleAt, remainingPercent: remaining, resetsAt: reset)
+            let qualified = deadlineStatus == .enough || deadlineStatus == .short
+            let forecast = UsageRhythmProjection(state: forecastState, deadlineStatus: deadlineStatus,
+                currentRemainingPercent: remaining,
+                expectedBurnPercent: qualified ? (deadlineStatus == .short ? remaining + 5 : 2) : nil,
+                remainingAtDeadlinePercent: deadlineStatus == .short ? 0 : deadlineStatus == .enough ? remaining - 2 : nil,
+                deficitPercent: deadlineStatus == .short ? 5 : deadlineStatus == .enough ? 0 : nil,
+                estimatedExhaustionAt: deadlineStatus == .short ? now.addingTimeInterval(3600) : nil,
+                hoursUntilDeadline: reset.timeIntervalSince(now) / 3600,
+                coverageRatio: qualified ? 1 : nil, observedHistoryHours: qualified ? 8 : 0,
+                observedSpanHours: qualified ? 48 : 0, hourlyProfiles: [])
+            return SubscriptionRow(provider: provider, key: key, label: "primary", point: point, forecast: forecast)
+        }
+        func installProviders(_ rows: [SubscriptionRow]) {
+            model.snapshot = nil
+            model.history = []
+            let claude = AntigravityQuotaSnapshot(sampledAt: now, quotas: [])
+            let antigravity = AntigravityQuotaSnapshot(sampledAt: now, quotas: [])
+            let series = rows.map { ProviderHistorySeries(key: $0.key, label: $0.label, points: [$0.point]) }
+            model.setPresentationProviders(claude: claude, antigravity: antigravity, rows: rows, series: series)
+        }
+        let claudeReset = now.addingTimeInterval(2 * 3600)
+        let antigravityReset = now.addingTimeInterval(2.5 * 3600)
+        let claudeEnough = providerRow("Claude", remaining: 72, reset: claudeReset,
+                                       forecastState: .sufficient, deadlineStatus: .enough)
+        let antigravityEnoughLow = providerRow("Antigravity", remaining: 18, reset: antigravityReset,
+                                               forecastState: .sufficient, deadlineStatus: .enough)
+        installProviders([claudeEnough, antigravityEnoughLow])
+        check(model.menuBarTitle == "72% 2.0h", "providers-only fallback shows the nearest provider reset without widening label with provider name")
+        check(model.menuRunwayLight == .green && model.menuBarHelp.contains("Claude"), "valid enough forecast beats low-balance warning; tooltip names its source")
+        installProviders([antigravityEnoughLow])
+        check(model.menuRunwayLight == .green, "a low balance with a valid sufficient forecast remains green")
+        let shortLow = providerRow("Claude", remaining: 18, reset: claudeReset,
+                                   forecastState: .sufficient, deadlineStatus: .short)
+        installProviders([shortLow])
+        check(model.menuRunwayLight == .red, "a valid short forecast is red even at low balance")
+        let unknownLow = providerRow("Claude", remaining: 18, reset: claudeReset)
+        installProviders([unknownLow])
+        check(model.menuRunwayLight == .yellow, "low balance without a qualified forecast receives a caution state")
+        let unknownBalanced = providerRow("Claude", remaining: 45, reset: claudeReset)
+        installProviders([unknownBalanced])
+        check(model.menuRunwayLight == .unknown, "balanced quota with unknown forecast stays unknown")
+        let staleProvider = providerRow("Claude", remaining: 18, reset: claudeReset,
+                                        sampleAt: now.addingTimeInterval(-601))
+        installProviders([staleProvider])
+        check(model.menuBarTitle == "—%" && model.menuRunwayLight == .unknown,
+              "stale non-Codex readings do not supply a fallback status")
+        installProviders([])
         set(2)
         check(model.menuBarTitle == "40% 4.0h" && model.menuRunwayLight == .green, "native logo carries state; text contains only quota and nearest countdown")
         set(20)

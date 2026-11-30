@@ -65,10 +65,11 @@ struct SubscriptionReport: Sendable {
     }
 
     static func localStamp(_ date: Date) -> String {
-        var style = Date.FormatStyle.dateTime.month(.twoDigits).day(.twoDigits).hour().minute()
-        style.locale = AppLanguage.locale
-        style.timeZone = .autoupdatingCurrent
-        return date.formatted(style)
+        let formatter = DateFormatter()
+        formatter.locale = AppLanguage.locale
+        formatter.timeZone = .autoupdatingCurrent
+        formatter.dateFormat = "MM/dd HH:mm zzz"
+        return formatter.string(from: date)
     }
 }
 

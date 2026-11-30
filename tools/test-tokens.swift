@@ -143,7 +143,8 @@ struct LocalTokenUsageTests {
     }
 
     private static func row(_ report: LocalTokenReport, hour: String, model: String) throws -> HourlyModelTokens {
-        let expectedHour = date(hour)
+        let instant = date(hour)
+        let expectedHour = Calendar.current.dateInterval(of: .hour, for: instant)?.start ?? instant
         guard let row = report.rows.first(where: { $0.hour == expectedHour && $0.model == model }) else {
             throw TestFailure(message: "missing expected hour/model row")
         }

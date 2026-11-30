@@ -4,48 +4,128 @@ import AppKit
 import ResetCore
 
 struct ResetDesktopApp: App {
-    @StateObject private var model = AppModel()
+    @NSApplicationDelegateAdaptor(AppLifecycle.self) private var lifecycle
+    @StateObject private var model: AppModel
+    @StateObject private var dashboardWindow: DashboardWindowController
     @AppStorage("appLanguage") private var language = "system"
-    @Environment(\.openWindow) private var openWindow
+
+    init() {
+        let proofMode = CommandLine.arguments.contains("--lifecycle-proof")
+            || CommandLine.arguments.contains("--lifecycle-proof-open-dashboard")
+        let model = AppModel(monitoringEnabled: !proofMode)
+        _model = StateObject(wrappedValue: model)
+        _dashboardWindow = StateObject(wrappedValue: DashboardWindowController(model: model))
+    }
+
     var body: some Scene {
-        WindowGroup("Agent 沙漏-Usage & reset bar", id: "dashboard") {
-            Dashboard(model: model).id(language)
-                .task {
-                    let appModel = model
-                    let showWindow = openWindow
-                    model.reminders.openDashboard = { [weak appModel] in
-                        appModel?.page = "dashboard"
-                        showWindow(id: "dashboard")
-                        NSApp.activate(ignoringOtherApps: true)
-                    }
-                    model.reminders.openSubscriptions = { [weak appModel] in
-                        appModel?.page = "subscriptions"
-                        showWindow(id: "dashboard")
-                        NSApp.activate(ignoringOtherApps: true)
-                    }
-                    model.reminders.openAntigravity = { [weak appModel] in
-                        appModel?.page = "antigravity"
-                        showWindow(id: "dashboard")
-                        NSApp.activate(ignoringOtherApps: true)
-                    }
-                    model.startMonitoring()
-                }
-                .onChange(of: language) { _, _ in
-                    Task { await model.reminders.updateLanguage(); await model.checkReminders() }
-                }
-                .environment(\.timeZone, TimeZone(identifier: "Asia/Shanghai")!)
-                .environment(\.locale, AppLanguage.locale)
-        }.defaultSize(width: 1240, height: 1000)
         MenuBarExtra {
             QuotaPopover(model: model) {
-                openWindow(id: "dashboard")
-                NSApp.activate(ignoringOtherApps: true)
+                showDashboard(page: model.page)
             }.id(language)
                 .environment(\.locale, AppLanguage.locale)
-                .environment(\.timeZone, TimeZone(identifier: "Asia/Shanghai")!)
+                .environment(\.timeZone, .autoupdatingCurrent)
         } label: {
             QuotaMenuLabel(model: model).id(language)
+                .task {
+                    configureReminderNavigation(language: language)
+                    model.startMonitoring()
+                    GitHubReleaseCheckService.shared.startDailyCheck()
+                    if CommandLine.arguments.contains("--lifecycle-proof-open-dashboard") {
+                        dashboardWindow.show(page: "dashboard", language: language)
+                    }
+                }
+                .onChange(of: language) { _, newLanguage in
+                    configureReminderNavigation(language: newLanguage)
+                    dashboardWindow.updateLanguage(newLanguage)
+                    Task { await model.reminders.updateLanguage(); await model.checkReminders() }
+                }
         }.menuBarExtraStyle(.window)
+    }
+
+    private func configureReminderNavigation(language: String) {
+        let appModel = model
+        let window = dashboardWindow
+        model.reminders.openDashboard = { [weak appModel, weak window] in
+            appModel?.page = "dashboard"
+            window?.show(page: "dashboard", language: language)
+        }
+        model.reminders.openSubscriptions = { [weak appModel, weak window] in
+            appModel?.page = "subscriptions"
+            window?.show(page: "subscriptions", language: language)
+        }
+        model.reminders.openAntigravity = { [weak appModel, weak window] in
+            appModel?.page = "antigravity"
+            window?.show(page: "antigravity", language: language)
+        }
+    }
+
+    private func showDashboard(page: String) {
+        dashboardWindow.show(page: page, language: language)
+    }
+}
+
+@MainActor
+private final class DashboardWindowController: NSObject, ObservableObject, NSWindowDelegate {
+    private let model: AppModel
+    private var window: NSWindow?
+    private var hostingController: NSHostingController<AnyView>?
+
+    init(model: AppModel) {
+        self.model = model
+        super.init()
+    }
+
+    func show(page: String, language: String) {
+        model.page = page
+        let root = dashboardView(language: language)
+        if let hostingController {
+            hostingController.rootView = root
+        } else {
+            let host = NSHostingController(rootView: root)
+            let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1240, height: 1000),
+                                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                                 backing: .buffered, defer: false)
+            panel.identifier = NSUserInterfaceItemIdentifier("dashboard")
+            panel.title = "Agent uasge Hourglass"
+            panel.minSize = NSSize(width: 1000, height: 760)
+            panel.isReleasedWhenClosed = false
+            panel.contentViewController = host
+            panel.delegate = self
+            panel.center()
+            hostingController = host
+            window = panel
+        }
+        NSApp.setActivationPolicy(.regular)
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func updateLanguage(_ language: String) {
+        guard let hostingController else { return }
+        hostingController.rootView = dashboardView(language: language)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        window = nil
+        hostingController = nil
+        NSApp.setActivationPolicy(.accessory)
+    }
+
+    private func dashboardView(language: String) -> AnyView {
+        AnyView(Dashboard(model: model).id(language)
+            .environment(\.timeZone, .autoupdatingCurrent)
+            .environment(\.locale, AppLanguage.locale))
+    }
+}
+
+@MainActor
+private final class AppLifecycle: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        true
     }
 }
 
@@ -141,7 +221,7 @@ enum Launch {
                 let quota = try await Task.detached { try CodexAppServerClient().fetchSnapshot() }.value
                 let stored = try await BankedResetReader().read(accountKey: quota.accountKey)
                 let payload: [String: Any] = ["availableCount": stored.cards.count,
-                    "expiresAtShanghai": stored.cards.map { L(ResetTimeDisplay.shanghai($0.expiresAt)) }]
+                    "expiresAtLocal": stored.cards.map { L(ResetTimeDisplay.local($0.expiresAt)) }]
                 print(String(decoding: try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]), as: UTF8.self))
                 exit(0)
             } catch { fputs("Banked reset probe failed: \(error.localizedDescription)\n", stderr); exit(1) }
@@ -202,10 +282,14 @@ enum Launch {
                 exit(0)
             } catch { fputs("Render failed: \(error.localizedDescription)\n", stderr); exit(1) }
         }
+        if !args.contains("--lifecycle-proof") && !args.contains("--lifecycle-proof-open-dashboard") {
+            do { try ClaudeSubscriptionClient.migrateOwnedBridgeWrapper() }
+            catch { fputs("Claude bridge migration: \(error.localizedDescription)\n", stderr) }
+        }
         ResetDesktopApp.main()
     }
     @MainActor static func render(model: AppModel, destination: String, popover: Bool = false, narrow: Bool = false) throws {
-        let size = popover ? NSSize(width: 650, height: min(830, (NSScreen.main?.visibleFrame.height ?? 900) - 80)) : NSSize(width: narrow ? 1000 : 1260, height: narrow ? 760 : model.page == "radar" ? 1000 : 1170)
+        let size = popover ? NSSize(width: 420, height: min(760, (NSScreen.main?.visibleFrame.height ?? 900) - 80)) : NSSize(width: narrow ? 1000 : 1260, height: narrow ? 760 : model.page == "radar" ? 1000 : 1170)
         try renderView(Group {
             if popover { QuotaPopover(model: model, openDashboard: {}) }
             else { Dashboard(model: model) }
@@ -214,8 +298,9 @@ enum Launch {
     @MainActor static func renderView<V: View>(_ root: V, destination: String, size: NSSize) throws {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
-        let view = NSHostingView(rootView: root.environment(\.timeZone, TimeZone(identifier: "Asia/Shanghai")!)
-            .environment(\.locale, AppLanguage.locale))
+        app.appearance = NSAppearance(named: .darkAqua)
+        let view = NSHostingView(rootView: root.environment(\.timeZone, .autoupdatingCurrent)
+            .environment(\.locale, AppLanguage.locale).preferredColorScheme(.dark))
         view.frame = NSRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = view

@@ -13,7 +13,7 @@ struct Dashboard: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     header
-                    if model.page != "dashboard", model.page != "antigravity", model.page != "subscriptions", let error = model.error { errorBanner(error) }
+                    if model.page != "dashboard", model.page != "antigravity", model.page != "subscriptions", model.page != "settings", let error = model.error { errorBanner(error) }
                     if model.page == "radar" {
                         TemporaryResetBanner(advice: model.extraResetAdvice, pace: model.temporaryResetPace,
                                              window: model.mainWindow, now: model.now,
@@ -22,7 +22,14 @@ struct Dashboard: View {
                     }
                     if model.page == "radar" { radar }
                     else if model.page == "method" { methodology }
-                    else if model.page == "subscriptions" { SubscriptionPanel(model: model, evening: model.evening) }
+                    else if model.page == "subscriptions" {
+                        VStack(alignment: .leading, spacing: 16) {
+                            SubscriptionPanel(model: model, evening: model.evening)
+                            DisclosureGroup(L("Antigravity 额度与通知")) {
+                                AntigravityPanel(model: model).padding(.top, 10)
+                            }.font(.headline).tint(ink.accent).padding(16).card()
+                        }
+                    }
                     else if model.page == "antigravity" { AntigravityPanel(model: model) }
                     else if model.page == "tokens" {
                         HourlyTokenPanel(report: model.tokenReport, loading: model.tokensLoading, error: model.tokenError)
@@ -30,30 +37,32 @@ struct Dashboard: View {
                     else if model.page == "notifications" {
                         ResetNotificationSettings(controller: model.reminders)
                     }
+                    else if model.page == "settings" { settings }
                     else { dashboard }
                 }.padding(28).frame(maxWidth: .infinity, alignment: .leading)
             }
         }.foregroundStyle(.white).background(ink.background).preferredColorScheme(.dark)
             .frame(minWidth: 1000, minHeight: 760)
+            .environment(\.timeZone, .autoupdatingCurrent)
     }
     var sidebar: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 10) {
                 QuotaBrandBadge().frame(width: 36, height: 36)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Agent 沙漏-Usage & reset bar").font(.system(size: 15, weight: .semibold))
+                Text("Agent uasge Hourglass").font(.system(size: 14, weight: .semibold))
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Text(L("额度 · 节奏 · 重置")).font(.system(size: 11)).foregroundStyle(ink.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }.padding(.top, 15)
             VStack(spacing: 7) {
                 nav("dashboard", L("额度驾驶舱"), "chart.xyaxis.line")
+                nav("subscriptions", L("提供方"), "square.stack.3d.up")
                 nav("tokens", L("模型消耗"), "chart.bar.xaxis")
-                nav("subscriptions", L("订阅与晚报"), "moon.stars")
-                nav("antigravity", "Antigravity", "gauge.with.dots.needle.33percent")
                 nav("radar", L("全局重置雷达"), "dot.radiowaves.left.and.right")
-                nav("notifications", L("重置通知"), "bell.badge")
-                nav("method", L("数据与预测方法"), "slider.horizontal.3")
+                nav("settings", L("设置"), "gearshape")
             }
             if let snapshot = model.snapshot {
                 VStack(alignment: .leading, spacing: 10) {
@@ -103,7 +112,7 @@ struct Dashboard: View {
         return HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 9) {
 
-                Text(model.page == "subscriptions" ? L("订阅与晚报") : model.page == "antigravity" ? "Antigravity" : model.page == "radar" ? L("全局重置雷达") : model.page == "method" ? L("知道数字从哪里来") : model.page == "tokens" ? L("每个小时，都花在哪里？") : model.page == "notifications" ? L("重置通知") : L("额度驾驶舱"))
+                Text(pageTitle(model.page))
                     .font(.system(size: 25, weight: .semibold))
             }
             Spacer()
@@ -123,6 +132,8 @@ struct Dashboard: View {
         }
     }
     @ViewBuilder var dashboard: some View {
+        providerSummaryStrip
+        firstLaunchConnections
         if let snapshot = model.snapshot {
             if let window = model.mainWindow {
                 QuotaOverview(model: model, selectionAction: {
@@ -182,6 +193,102 @@ struct Dashboard: View {
         }
         if let data = model.radar { compactRadar(data) }
         if let error = model.radarError { errorBanner(error) }
+    }
+    private var providerSummaryStrip: some View {
+        HStack(alignment: .top, spacing: 12) {
+            ForEach(["Codex", "Claude", "Antigravity"], id: \.self) { provider in
+                providerSummaryCard(provider)
+            }
+        }
+    }
+    private func providerSummaryCard(_ provider: String) -> some View {
+        let row = model.providerSummaryRows[provider]
+        let light = row.map(model.runwayLight(for:)) ?? .unknown
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(provider).font(.system(size: 14, weight: .semibold))
+                Spacer(minLength: 4)
+                if let row {
+                    Text(L("剩余 {{0}}", SubscriptionRow.points(row.point.remainingPercent) + "%"))
+                        .font(.system(size: 20, weight: .semibold, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(light.color)
+                }
+            }
+            if let row {
+                Text(row.label).font(.system(size: 11)).foregroundStyle(ink.secondary).lineLimit(1)
+                if let reset = row.point.resetsAt {
+                    Text(reset > model.now
+                         ? L("距重置 {{0}}", L(ResetTimeDisplay.remaining(until: reset, now: model.now))) + " · " + SubscriptionReport.localStamp(reset)
+                         : L("重置时间已到，等待新读数。"))
+                        .font(.system(size: 10, design: .monospaced)).foregroundStyle(ink.secondary).lineLimit(2)
+                } else {
+                    Text(L("重置时间未知")).font(.system(size: 10)).foregroundStyle(ink.secondary)
+                }
+                Text(row.outlook).font(.system(size: 11)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(L(model.providerStatusMessage(provider))).font(.system(size: 11)).foregroundStyle(ink.secondary)
+                    .lineLimit(3).fixedSize(horizontal: false, vertical: true).frame(minHeight: 48, alignment: .topLeading)
+            }
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).card()
+    }
+    @ViewBuilder private var firstLaunchConnections: some View {
+        if !model.hasAnyCurrentProviderReading {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text(L("首次连接三项服务")).font(.system(size: 15, weight: .semibold))
+                    Spacer()
+                    Text(L("没有额度读数")).font(.system(size: 11)).foregroundStyle(ink.secondary)
+                }
+                HStack(alignment: .top, spacing: 12) {
+                    connectionCard("Codex", detail: L("先登录本机 Codex CLI，再刷新读取账户额度。"),
+                                   actionTitle: model.refreshing ? L("读取中…") : L("刷新")) {
+                        Task { await model.refresh() }
+                    }
+                    connectionCard("Antigravity", detail: L("打开 Antigravity 桌面应用并登录，然后刷新。"),
+                                   actionTitle: model.antigravityLoading ? L("读取中…") : L("刷新")) {
+                        Task { await model.refreshAntigravity() }
+                    }
+                    connectionCard("Claude", detail: L("Claude Code 需显式开启状态栏桥接；现有命令会保留，并在写入前备份设置。"),
+                                   actionTitle: model.claudeBridgeConnecting ? L("连接中…") : L("连接 Claude Code 状态栏")) {
+                        Task { await model.connectClaudeBridge() }
+                    }
+                }
+                if let message = model.claudeBridgeMessage {
+                    Text(L(message)).font(.system(size: 11)).foregroundStyle(ink.secondary).textSelection(.enabled)
+                }
+            }.padding(20).card()
+        }
+    }
+    private func connectionCard(_ provider: String, detail: String, actionTitle: String,
+                                action: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(provider).font(.system(size: 13, weight: .semibold))
+            Text(detail).font(.system(size: 11)).foregroundStyle(ink.secondary).fixedSize(horizontal: false, vertical: true)
+            Button(actionTitle, action: action).buttonStyle(InstrumentButtonStyle())
+                .font(.system(size: 11, weight: .medium)).disabled(provider == "Claude" && model.claudeBridgeConnecting)
+        }.padding(14).frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading)
+            .background(ink.background.opacity(0.48), in: RoundedRectangle(cornerRadius: 10))
+    }
+    private var settings: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SystemSettingsView()
+            ResetNotificationSettings(controller: model.reminders)
+            DisclosureGroup(L("数据与预测方法")) {
+                methodology.padding(.top, 10)
+            }.font(.headline).tint(ink.accent).padding(16).card()
+        }
+    }
+    private func pageTitle(_ page: String) -> String {
+        switch page {
+        case "subscriptions": L("提供方")
+        case "antigravity": "Antigravity"
+        case "radar": L("全局重置雷达")
+        case "method": L("知道数字从哪里来")
+        case "tokens": L("每个小时，都花在哪里？")
+        case "notifications": L("重置通知")
+        case "settings": L("设置")
+        default: L("额度驾驶舱")
+        }
     }
     var auxiliaryQuota: some View {
         DisclosureGroup {
@@ -378,7 +485,7 @@ struct Dashboard: View {
             method(L("03 / 两种速度"), L("近期实测速率 = 同周期最近 24 小时已用百分点增加量 ÷ 实际经过小时数。需要至少 3 个样本、跨度 15 分钟。窗口平均估算 = 当前已用百分比 ÷ 服务端窗口已过小时数，借鉴 CodexBar 的 pace 思路；它不是实测历史。正常重置按这个均速对比时间进度，提醒是否会提前用尽。"))
             method(L("04 / 能否用尽"), L("所需速度 = 剩余百分比 ÷ 至重置的小时数。预测剩余 = 当前剩余 − 速度 × 至重置小时数。假定未来工作强度、模型组合与额度规则相近；额外重置只呈现有效公告并等待账户读数确认，不拿历史概率代替到账事实。不输出未经校准的用尽概率。超过 10 分钟无新读数暂停预测，时间到也要服务端确认。"))
             method(L("05 / 本机数据"), L("历史文件：~/Library/Application Support/CodexReset/history.json。只保存账户哈希，不保存邮箱、令牌或对话。通过 CLI 复用现有登录态。公开雷达请求不包含个人额度，第三方数据有独立更新时间。App 运行时采样；退出或 Mac 休眠时不会补造数据。"))
-            method(L("06 / 每小时模型消耗"), L("从本机 Codex 会话日志读取 token 用量记录，按事件时间归入上海时间整点；模型来自对应轮次的会话上下文，缺失时保留未知。输入包含缓存，输出包含推理，子项不重复相加。记录只在本机汇总，不保存或上传对话内容。统计不绑定当前订阅账户，也不把 token 换算成额度百分比；未记录的小时不等同于真实零消耗。"))
+            method(L("06 / 每小时模型消耗"), L("从本机 Codex 会话日志读取 token 用量记录，按事件时间归入本地时区整点；模型来自对应轮次的会话上下文，缺失时保留未知。输入包含缓存，输出包含推理，子项不重复相加。记录只在本机汇总，不保存或上传对话内容。统计不绑定当前订阅账户，也不把 token 换算成额度百分比；未记录的小时不等同于真实零消耗。"))
             HStack { Link("codex-reset.com ↗", destination: URL(string: "https://codex-reset.com/zh/")!); Link(L("CodexBar 源码 ↗"), destination: URL(string: "https://github.com/steipete/CodexBar")!) }.font(.system(size: 12)).foregroundStyle(ink.blue)
         }.padding(26).card()
     }
@@ -394,8 +501,8 @@ func number(_ value: Double?) -> String { value.map { String(format: "%.0f", $0)
 func stamp(_ date: Date) -> String {
     let formatter = DateFormatter()
     formatter.locale = AppLanguage.locale
-    formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
-    formatter.dateFormat = L("M月d日 HH:mm")
+    formatter.timeZone = .autoupdatingCurrent
+    formatter.dateFormat = "MM/dd HH:mm zzz"
     return formatter.string(from: date)
 }
 func countdown(_ date: Date?, now: Date) -> String {

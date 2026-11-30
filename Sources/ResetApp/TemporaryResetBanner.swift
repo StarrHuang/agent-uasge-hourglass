@@ -70,12 +70,12 @@ struct TemporaryResetBanner: View {
                     }
                     detailRow(L("目标依据"), value: advice.targetName)
                     if let announcementAt = advice.announcementAt {
-                        detailRow(L("公告发布时间 · 北京时间"), value: stamp(announcementAt))
+                        detailRow(L("公告发布时间 · 本地时间"), value: stamp(announcementAt))
                     } else {
                         detailRow(L("公告发布时间"), value: L("来源未提供时刻"))
                     }
                     if let deadline = advice.deadline {
-                        detailRow(L("目标时间 · 北京时间"), value: stamp(deadline))
+                        detailRow(L("目标时间 · 本地时间"), value: stamp(deadline))
                     } else {
                         detailRow(L("目标时间"), value: L("时间未明确"))
                     }
@@ -121,7 +121,7 @@ struct TemporaryResetBanner: View {
                     .foregroundStyle(.white)
                     .contentTransition(reduceMotion ? .identity : .numericText())
                 if let deadline = advice.deadline {
-                    Text(L("目标 {{0}} · 北京时间", String(describing: stamp(deadline))))
+                    Text(L("目标 {{0}} · 本地时间", String(describing: stamp(deadline))))
                         .font(.system(size: 12, design: .monospaced)).foregroundStyle(muted)
                 } else if let announcedAt = advice.announcementAt {
                     Text(L("公告 {{0}}", String(describing: stamp(announcedAt))))
@@ -164,10 +164,10 @@ struct TemporaryResetBanner: View {
     private var headline: String {
         switch advice.state {
         case .upcoming:
-            return advice.deadline.map(isShanghaiToday) == true ? L("今天有临时重置承诺") : L("临时重置提醒")
+            return advice.deadline.map(isLocalToday) == true ? L("今天有临时重置承诺") : L("临时重置提醒")
         case .observation:
-            return advice.deadline.map(isShanghaiToday) == true ? L("今天有临时重置承诺") : L("临时重置观察窗口")
-        case .announced: return advice.announcementAt.map(isShanghaiToday) == true ? L("今天有临时重置公告") : L("临时重置已有公告")
+            return advice.deadline.map(isLocalToday) == true ? L("今天有临时重置承诺") : L("临时重置观察窗口")
+        case .announced: return advice.announcementAt.map(isLocalToday) == true ? L("今天有临时重置公告") : L("临时重置已有公告")
         case .elapsed: return L("公告目标时间已过")
         case .recent: return L("站点刚确认临时重置")
         case .stale: return L("临时重置公告数据过期")
@@ -194,9 +194,9 @@ struct TemporaryResetBanner: View {
         return L("此目标不保证个人账户在该时间到账；正常订阅重置也可能更早。")
     }
 
-    private func isShanghaiToday(_ date: Date) -> Bool {
+    private func isLocalToday(_ date: Date) -> Bool {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        calendar.timeZone = .autoupdatingCurrent
         return calendar.isDate(date, inSameDayAs: now)
     }
 }

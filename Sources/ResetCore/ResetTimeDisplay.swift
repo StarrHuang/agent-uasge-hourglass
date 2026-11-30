@@ -1,12 +1,18 @@
 import Foundation
 
 public enum ResetTimeDisplay {
-    public static func shanghai(_ date: Date) -> String {
+    /// Formats absolute instants in the device's current time zone, including DST.
+    public static func local(_ date: Date) -> String {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")!
-        formatter.dateFormat = "M月d日 HH:mm"
+        formatter.locale = Locale.autoupdatingCurrent
+        formatter.timeZone = .autoupdatingCurrent
+        formatter.dateFormat = "M月d日 HH:mm zzz"
         return formatter.string(from: date)
+    }
+
+    /// Kept for source compatibility; timestamps are displayed in the device's zone.
+    public static func shanghai(_ date: Date) -> String {
+        local(date)
     }
     public static func remaining(until deadline: Date, now: Date) -> String {
         let interval = deadline.timeIntervalSince(now)

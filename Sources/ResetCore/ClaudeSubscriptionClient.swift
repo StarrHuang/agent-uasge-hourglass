@@ -169,6 +169,26 @@ public struct ClaudeSubscriptionClient {
                             .appendingPathComponent("Library/Application Support/CodexReset/ClaudeStatusLine", isDirectory: true))
     }
 
+    /// Repairs only the exact status-line wrapper shipped in v0.22.0. Claude's
+    /// settings and the backed-up custom command are never rewritten.
+    public static func migrateOwnedBridgeWrapper() throws {
+        let supportDirectory = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/CodexReset/ClaudeStatusLine", isDirectory: true)
+        try migrateOwnedBridgeWrapper(at: supportDirectory.appendingPathComponent("statusline-bridge.py"))
+    }
+
+    /// Injection point for isolated tests of the first-launch wrapper migration.
+    public static func migrateOwnedBridgeWrapper(at wrapperURL: URL) throws {
+        guard FileManager.default.fileExists(atPath: wrapperURL.path) else { return }
+        let bytes = try Data(contentsOf: wrapperURL)
+        guard bytes == Data(Self.legacyV022WrapperSource.utf8) else { return }
+        try Data(Self.wrapperSource.utf8).write(to: wrapperURL, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: wrapperURL.path)
+        guard try Data(contentsOf: wrapperURL) == Data(Self.wrapperSource.utf8) else {
+            throw Failure.settingsChanged
+        }
+    }
+
     /// Dependency-injected setup entry point, also used for isolated setup tests.
     public static func enableBridge(settingsURL: URL, appExecutableURL: URL, supportDirectory: URL) throws {
         try FileManager.default.createDirectory(at: settingsURL.deletingLastPathComponent(),
@@ -192,6 +212,7 @@ public struct ClaudeSubscriptionClient {
         }
 
         let wrapperURL = supportDirectory.appendingPathComponent("statusline-bridge.py")
+        try migrateOwnedBridgeWrapper(at: wrapperURL)
         if let previousCommand, previousCommand.contains(wrapperURL.path) {
             guard let existing = try? String(contentsOf: wrapperURL, encoding: .utf8), existing == wrapperSource else {
                 throw Failure.unsupportedStatusLine
@@ -324,6 +345,49 @@ public struct ClaudeSubscriptionClient {
     }
 
     private static let wrapperSource = #"""
+#!/usr/bin/python3
+import json
+import os
+import subprocess
+import sys
+
+app, backup = sys.argv[1], sys.argv[2]
+payload = sys.stdin.buffer.read()
+
+def current_app_executable(path):
+    if os.path.isfile(path):
+        return path
+    bundle = os.path.dirname(os.path.dirname(os.path.dirname(path)))
+    candidates = [
+        os.path.join(os.path.dirname(bundle), "Agent uasge Hourglass.app", "Contents", "MacOS", "CodexReset"),
+        os.path.expanduser("~/Applications/Agent uasge Hourglass.app/Contents/MacOS/CodexReset"),
+        "/Applications/Agent uasge Hourglass.app/Contents/MacOS/CodexReset",
+    ]
+    for candidate in candidates:
+        if os.path.isfile(candidate):
+            return candidate
+    return path
+
+try:
+    subprocess.run([current_app_executable(app), "--claude-statusline-capture"], input=payload,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+except Exception:
+    pass
+try:
+    with open(backup, "r", encoding="utf-8") as f:
+        settings = json.load(f)
+    original = settings.get("statusLine", {}).get("command")
+    if isinstance(original, str) and original:
+        shell = os.environ.get("SHELL") or "/bin/zsh"
+        result = subprocess.run([shell, "-c", original], input=payload, check=False)
+        raise SystemExit(result.returncode)
+except SystemExit:
+    raise
+except Exception:
+    raise SystemExit(1)
+"""#
+
+    private static let legacyV022WrapperSource = #"""
 #!/usr/bin/python3
 import json
 import os

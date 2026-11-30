@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import ResetCore
 
-/// Compact native companion to the app icon: an open quota ring and clock hands.
+/// Compact native companion to the app icon: the hourglass silhouette.
 struct QuotaLogo: View {
     var tint: Color = ink.accent
     var body: some View {
@@ -27,7 +27,7 @@ struct QuotaLogo: View {
         renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
         let image = renderer.nsImage!
         image.isTemplate = light == .unknown
-        image.accessibilityDescription = "Agent 沙漏-Usage & reset bar"
+        image.accessibilityDescription = "Agent uasge Hourglass"
         return image
     }
 }
@@ -43,8 +43,8 @@ struct QuotaMenuLabel: View {
                 .renderingMode(model.menuRunwayLight == .unknown ? .template : .original)
         }
         .labelStyle(.titleAndIcon)
-        .help("Agent 沙漏-Usage & reset bar\n" + model.menuBarHelp)
+        .help("Agent uasge Hourglass\n" + model.menuBarHelp)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Agent 沙漏-Usage & reset bar, " + model.menuBarHelp)
+        .accessibilityLabel("Agent uasge Hourglass, " + model.menuBarHelp)
     }
 }

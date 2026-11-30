@@ -14,6 +14,11 @@ private func date(_ value: String) -> Date {
 
 private func run() throws {
     let clock = date("2026-10-22T06:00:00Z")
+    for instant in [date("2026-01-10T12:00:00Z"), date("2026-07-01T12:00:00Z")] {
+        let abbreviation = TimeZone.autoupdatingCurrent.abbreviation(for: instant)!
+        try expect(ResetTimeDisplay.local(instant).hasSuffix(abbreviation),
+                   "local timestamp uses the device time-zone abbreviation at that instant")
+    }
     try expect(ResetTimeDisplay.remaining(until: clock.addingTimeInterval(90061), now: clock) == "1天1小时1分", "human day hour minute countdown")
     try expect(ResetTimeDisplay.remaining(until: clock.addingTimeInterval(0.5), now: clock) == "不到1分钟", "positive subsecond deadline is still future")
     try expect(ResetTimeDisplay.remaining(until: clock, now: clock) == "目标已到，等待确认", "elapsed is not a future countdown")

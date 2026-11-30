@@ -59,7 +59,7 @@ struct ResetScheduleView: View {
                                tint: window?.resetsAt != nil && quotaReadingFresh ? blue : muted)
                 }
                 HStack(alignment: .firstTextBaseline) {
-                    Text(window?.resetsAt.map { stamp($0) + L(" · 上海时间") } ?? L("重置时间未知"))
+                    Text(window?.resetsAt.map { stamp($0) + L(" · 本地时间") } ?? L("重置时间未知"))
                         .font(.system(size: 12, weight: .medium, design: .monospaced))
                     Spacer()
                     Text(L("Codex 账户额度接口"))
@@ -104,7 +104,7 @@ struct ResetScheduleView: View {
                     HStack(alignment: .top, spacing: 8) {
                         statusChip(L("活跃公告"), tint: blue)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(L("{{0}} {{1}} · 北京时间", String(describing: extraResetAdvice.targetName), String(describing: stamp(deadline))))
+                            Text(L("{{0}} {{1}} · 本地时间", String(describing: extraResetAdvice.targetName), String(describing: stamp(deadline))))
                                 .font(.system(size: compact ? 10 : 12, weight: .medium, design: .monospaced))
                             Text(L("还有 ") + L(ResetTimeDisplay.remaining(until: deadline, now: now)))
                                 .font(.system(size: compact ? 10 : 12, weight: .semibold)).foregroundStyle(blue)
@@ -183,7 +183,7 @@ struct ResetScheduleView: View {
                 if let summary = event.summary {
                     Text(summary).font(.system(size: compact ? 10 : 12)).foregroundStyle(muted).lineLimit(3)
                 }
-                Text(event.announced_at.flatMap(parseDate).map { stamp($0) + L(" · 北京时间") } ?? displayDate(event.date)).font(.system(size: compact ? 9 : 12, design: .monospaced)).foregroundStyle(muted)
+                Text(event.announced_at.flatMap(parseDate).map { stamp($0) + L(" · 本地时间") } ?? displayDate(event.date)).font(.system(size: compact ? 9 : 12, design: .monospaced)).foregroundStyle(muted)
             }
             Spacer(minLength: 2)
             if let address = event.url, let url = URL(string: address), url.scheme == "https", url.host == "x.com" {
@@ -204,7 +204,7 @@ struct ResetScheduleView: View {
         // Timeline events can supply a calendar date without a clock time.
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
-        format.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        format.timeZone = .autoupdatingCurrent
         format.dateFormat = "yyyy-MM-dd"
         format.isLenient = false
         guard value.count == 10, let day = format.date(from: value), format.string(from: day) == value else { return nil }

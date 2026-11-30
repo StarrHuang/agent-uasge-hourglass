@@ -197,7 +197,7 @@ final class ResetNotificationController: NSObject, ObservableObject, UNUserNotif
         content.body = quotas.map {
             let window = AntigravityPanel.windowTitle($0)
             let remaining = $0.remainingPercent.map { number($0) + "%" } ?? "—"
-            let reset = $0.resetsAt.map { " · " + L("{{0}} 北京时间", L(ResetTimeDisplay.shanghai($0))) } ?? ""
+            let reset = $0.resetsAt.map { " · " + L("{{0}} 本地时间", L(ResetTimeDisplay.local($0))) } ?? ""
             return "\($0.group) · \(window) · " + L("剩余 {{0}}", remaining) + reset
         }.joined(separator: "\n")
         content.threadIdentifier = Self.antigravityID
@@ -243,7 +243,7 @@ final class ResetNotificationController: NSObject, ObservableObject, UNUserNotif
         if panel == nil {
             let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 510, height: 360),
                                 styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
-            panel.title = "Agent 沙漏-Usage & reset bar · " + L("重置通知")
+            panel.title = "Agent uasge Hourglass · " + L("重置通知")
             panel.level = .floating
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             panel.hidesOnDeactivate = false
@@ -334,7 +334,7 @@ struct ResetReminderCard: View {
             HStack(spacing: 10) {
                 QuotaBrandBadge().frame(width: 30, height: 30)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Agent 沙漏-Usage & reset bar").font(.system(size: 13, weight: .semibold))
+                    Text("Agent uasge Hourglass").font(.system(size: 13, weight: .semibold))
                     Text(reminder.isTest ? L("通知功能测试") : L("重置通知"))
                         .font(.system(size: 12)).foregroundStyle(ink.secondary)
                 }
@@ -353,7 +353,7 @@ struct ResetReminderCard: View {
                             Text(countdown(until: deadline, now: timeline.date))
                                 .font(.system(size: 22, weight: .semibold, design: .rounded))
                                 .monospacedDigit().foregroundStyle(Color(red: 1.0, green: 0.76, blue: 0.42))
-                            Text(L("目标 · {{0}} 上海时间", String(describing: ResetReminder.dateText(deadline))))
+                            Text(L("目标 · {{0}} 本地时间", String(describing: ResetReminder.dateText(deadline))))
                                 .font(.system(size: 12)).foregroundStyle(ink.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

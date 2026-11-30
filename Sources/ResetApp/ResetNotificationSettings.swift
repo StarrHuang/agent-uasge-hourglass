@@ -40,7 +40,7 @@ struct ResetNotificationSettings: View {
                 Text(L("• 新的有效临时重置预告出现时立即提醒；未知时间和站点观察目标分别标注。\n• 正常订阅重置在最后 24 小时进入提醒范围。\n• 有明确目标时，首次、最后 2 小时、最后 30 分钟各提醒一次；确认记录跨重启保留。\n• 选择“15 分钟后提醒”后，只有事件仍有效才会再次弹出。\n• 近期实测速度偏慢时提示加速和所需倍速；已经接近用尽时提示稳住节奏。"))
                     .font(.system(size: 12)).foregroundStyle(ink.secondary).lineSpacing(7)
             }
-            Text(L("想让系统通知也保留到手动关闭，可在 macOS 通知设置中将 Agent 沙漏-Usage & reset bar 设为“持续”（部分系统称“提醒”），并开启声音。系统通知仍受专注模式与系统设置影响；常驻提醒窗独立显示。App 运行时每 5 分钟检查新公告，退出或休眠时不检查。"))
+            Text(L("想让系统通知也保留到手动关闭，可在 macOS 通知设置中将 Agent uasge Hourglass 设为“持续”（部分系统称“提醒”），并开启声音。系统通知仍受专注模式与系统设置影响；常驻提醒窗独立显示。App 运行时每 5 分钟检查新公告，退出或休眠时不检查。"))
                 .font(.system(size: 11)).foregroundStyle(ink.secondary).lineSpacing(5)
         }.padding(26).frame(maxWidth: .infinity, alignment: .leading).card()
             .task { await controller.updatePermission() }

@@ -69,7 +69,7 @@ struct QuotaInstrument: View, Animatable {
             }
             // Engraved plate, attached to the front edge of the base.
             box(-25,28,49,9,11,0.7)
-            context.draw(Text("CODEX / 100").font(.system(size: 5, weight: .medium, design: .monospaced)).foregroundColor(edge), at: CGPoint(x: 89,y: 121))
+            context.draw(Text("QUOTA / 100").font(.system(size: 5, weight: .medium, design: .monospaced)).foregroundColor(edge), at: CGPoint(x: 89,y: 121))
         }
         .frame(width: 220, height: 150)
         .accessibilityHidden(true)

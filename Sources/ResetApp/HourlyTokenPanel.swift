@@ -19,10 +19,9 @@ struct HourlyTokenPanel: View {
     @State private var rangeHours = 24
     @State private var selectedHour: Date?
 
-    private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
-    private var shanghaiCalendar: Calendar {
+    private var localCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = shanghai
+        calendar.timeZone = .autoupdatingCurrent
         return calendar
     }
     private let palette: [Color] = [
@@ -37,8 +36,8 @@ struct HourlyTokenPanel: View {
     ]
 
     private var generatedAt: Date { report?.generatedAt ?? Date() }
-    private var endHour: Date { shanghaiCalendar.dateInterval(of: .hour, for: generatedAt)?.start ?? generatedAt }
-    private var startHour: Date { shanghaiCalendar.date(byAdding: .hour, value: -(rangeHours - 1), to: endHour) ?? endHour }
+    private var endHour: Date { localCalendar.dateInterval(of: .hour, for: generatedAt)?.start ?? generatedAt }
+    private var startHour: Date { localCalendar.date(byAdding: .hour, value: -(rangeHours - 1), to: endHour) ?? endHour }
     private var selected: Date { selectedHour ?? endHour }
     private var rows: [HourlyModelTokens] {
         guard let report else { return [] }
@@ -104,7 +103,7 @@ struct HourlyTokenPanel: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L("每小时 · 模型消耗")).font(.system(size: compact ? 14 : 16, weight: .semibold))
-                Text(L("本机 Codex 会话 · 上海时间")).font(.system(size: compact ? 10 : 12)).foregroundStyle(ink.secondary)
+                Text(L("本机 Codex 会话 · 本地时间")).font(.system(size: compact ? 10 : 12)).foregroundStyle(ink.secondary)
             }
             Spacer(minLength: 4)
             Picker(L("显示范围"), selection: $rangeHours) {
@@ -161,7 +160,7 @@ struct HourlyTokenPanel: View {
             }
             .chartXSelection(value: Binding<Date?>(
                 get: { selectedHour ?? endHour },
-                set: { selectedHour = $0.flatMap { shanghaiCalendar.dateInterval(of: .hour, for: $0)?.start } }
+                set: { selectedHour = $0.flatMap { localCalendar.dateInterval(of: .hour, for: $0)?.start } }
             ))
             .frame(height: compact ? 116 : 190)
             modelLegend
@@ -186,12 +185,12 @@ struct HourlyTokenPanel: View {
                 Spacer()
                 if selected == endHour { Text(L("当前小时 · 未完成")).font(.system(size: compact ? 9 : 11)).foregroundStyle(ink.secondary) }
                 Button {
-                    selectedHour = shanghaiCalendar.date(byAdding: .hour, value: -1, to: selected)
+                    selectedHour = localCalendar.date(byAdding: .hour, value: -1, to: selected)
                 } label: { Image(systemName: "chevron.left") }
                     .buttonStyle(.plain).help(L("前一小时")).accessibilityLabel(L("前一小时"))
                     .disabled(selected <= startHour)
                 Button {
-                    selectedHour = shanghaiCalendar.date(byAdding: .hour, value: 1, to: selected)
+                    selectedHour = localCalendar.date(byAdding: .hour, value: 1, to: selected)
                 } label: { Image(systemName: "chevron.right") }
                     .buttonStyle(.plain).help(L("后一小时")).accessibilityLabel(L("后一小时"))
                     .disabled(selected >= endHour)
@@ -317,16 +316,16 @@ struct HourlyTokenPanel: View {
     private func dateTime(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = AppLanguage.locale
-        formatter.timeZone = shanghai
-        formatter.dateFormat = L("M月d日 HH:mm")
+        formatter.timeZone = .autoupdatingCurrent
+        formatter.dateFormat = "M/d HH:mm zzz"
         return formatter.string(from: date)
     }
 
     private func axisLabel(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = AppLanguage.locale
-        formatter.timeZone = shanghai
-        formatter.dateFormat = rangeHours > 24 ? "M/d HH" : "HH:mm"
+        formatter.timeZone = .autoupdatingCurrent
+        formatter.dateFormat = rangeHours > 24 ? "M/d HH zzz" : "HH:mm zzz"
         return formatter.string(from: date)
     }
 }
