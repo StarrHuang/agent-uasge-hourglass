@@ -1,6 +1,6 @@
 cask "agent-uasge-hourglass" do
-  version "0.23.0"
-  sha256 "ba337fff18d42f049f803b718f07fad47678dc46a1e12c32a2cbf06af674b1ac"
+  version "0.23.1"
+  sha256 "cc5ccc44277691aac7d55c6914a9fcd75f7a69da4f15bcd7536cd9b87a7c257f"
 
   url "https://github.com/StarrHuang/agent-uasge-hourglass/releases/download/v#{version}/AgentUasgeHourglass-macOS-universal.zip"
   name "Agent uasge Hourglass"
