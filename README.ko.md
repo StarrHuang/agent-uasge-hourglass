@@ -11,7 +11,7 @@ Mac 메뉴 막대에서 Codex, Claude Code, Antigravity의 남은 한도를 비�
 ## macOS 14 이상에 설치
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.23.0/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.23.1/scripts/install.sh | bash
 ```
 
 업데이트하기 전에 기존 앱을 종료하세요. 설치 스크립트가 다운로드 파일을 검증한 뒤 사용자 응용 프로그램 폴더에 유니버설 앱을 설치합니다. 배포판은 임시 서명을 사용하며 Apple 공증을 받지 않았습니다.

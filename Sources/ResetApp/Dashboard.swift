@@ -42,11 +42,13 @@ struct Dashboard: View {
                 }.padding(28).frame(maxWidth: .infinity, alignment: .leading)
             }
         }.foregroundStyle(.white).background(ink.background).preferredColorScheme(.dark)
-            .frame(minWidth: 1000, minHeight: 760)
+            .frame(minWidth: 960, minHeight: 580)
             .environment(\.timeZone, .autoupdatingCurrent)
     }
     var sidebar: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 10) {
                 QuotaBrandBadge().frame(width: 36, height: 36)
                 VStack(alignment: .leading, spacing: 3) {
@@ -84,7 +86,9 @@ struct Dashboard: View {
                 }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(ink.blue)
                 if let message = model.exportMessage { Text(L(message)).font(.system(size: 10)).foregroundStyle(ink.secondary) }
             }.padding(.bottom, 14)
-        }.padding(18).frame(width: 200).background(Color.black.opacity(0.18))
+                }.padding(18).frame(minWidth: 200, maxWidth: 200, minHeight: geometry.size.height, alignment: .topLeading)
+            }
+        }.frame(width: 200).background(Color.black.opacity(0.18))
     }
     func nav(_ key: String, _ title: String, _ symbol: String) -> some View {
         Button {
@@ -132,7 +136,7 @@ struct Dashboard: View {
         }
     }
     @ViewBuilder var dashboard: some View {
-        providerSummaryStrip
+        if model.snapshot == nil, model.hasAnyCurrentProviderReading { providerSummaryStrip }
         firstLaunchConnections
         if let snapshot = model.snapshot {
             if let window = model.mainWindow {
@@ -140,6 +144,7 @@ struct Dashboard: View {
                     model.selectedWindowID = window.id
                     model.scenarioMultiplier = 1
                 })
+                if model.hasAnyCurrentProviderReading { providerSummaryStrip }
                 if let error = model.error { errorBanner(error) }
                 TemporaryResetBanner(advice: model.extraResetAdvice, pace: model.temporaryResetPace,
                                      window: window, now: model.now,
@@ -182,22 +187,32 @@ struct Dashboard: View {
                 Spacer()
                 Text(L("只读接口 / account/rateLimits/read")).font(.system(size: 10, design: .monospaced)).foregroundStyle(ink.secondary)
             }
-        } else {
-            VStack(alignment: .leading, spacing: 20) {
-                Image(systemName: "waveform.path.ecg").font(.system(size: 48)).foregroundStyle(ink.accent)
-                Text(model.refreshing ? L("正在读取本机 Codex 账户…") : L("等待真实额度读数")).font(.title2)
-                Text(L("使用已登录的 Codex CLI 获取账户额度。首次运行开始建立自己的消耗曲线，至少 3 个样本、跨 15 分钟后显示实测速率。"))
-                    .foregroundStyle(ink.secondary).lineSpacing(5)
-                Text(L("若提示未登录，请在终端运行 codex login，再点击刷新。")).font(.system(size: 12, design: .monospaced)).foregroundStyle(ink.blue)
-            }.padding(32).frame(maxWidth: .infinity, minHeight: 380, alignment: .leading).card()
+        } else if model.hasAnyCurrentProviderReading {
+            HStack(spacing: 14) {
+                Image(systemName: "waveform.path.ecg").font(.system(size: 22)).foregroundStyle(ink.accent)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(model.refreshing ? L("正在读取本机 Codex 账户…") : L("等待真实额度读数"))
+                        .font(.system(size: 15, weight: .semibold))
+                    Text(L("使用已登录的 Codex CLI 获取账户额度。首次运行开始建立自己的消耗曲线，至少 3 个样本、跨 15 分钟后显示实测速率。"))
+                        .font(.system(size: 12)).foregroundStyle(ink.secondary)
+                }
+                Spacer(minLength: 12)
+                Button(L(model.refreshing ? "读取中…" : "刷新额度")) {
+                    Task { await model.refresh() }
+                }.buttonStyle(InstrumentButtonStyle()).font(.system(size: 12, weight: .medium))
+                    .disabled(model.refreshing)
+            }.padding(18).frame(maxWidth: .infinity, alignment: .leading).card()
         }
         if let data = model.radar { compactRadar(data) }
         if let error = model.radarError { errorBanner(error) }
     }
     private var providerSummaryStrip: some View {
-        HStack(alignment: .top, spacing: 12) {
-            ForEach(["Codex", "Claude", "Antigravity"], id: \.self) { provider in
-                providerSummaryCard(provider)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("按近 7 天作息预测")).font(.subheadline.weight(.semibold)).foregroundStyle(ink.secondary)
+            HStack(alignment: .top, spacing: 12) {
+                ForEach(["Codex", "Claude", "Antigravity"], id: \.self) { provider in
+                    providerSummaryCard(provider)
+                }
             }
         }
     }
@@ -205,31 +220,31 @@ struct Dashboard: View {
         let row = model.providerSummaryRows[provider]
         let light = row.map(model.runwayLight(for:)) ?? .unknown
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(provider).font(.system(size: 14, weight: .semibold))
-                Spacer(minLength: 4)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(provider).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
                 if let row {
-                    Text(L("剩余 {{0}}", SubscriptionRow.points(row.point.remainingPercent) + "%"))
-                        .font(.system(size: 20, weight: .semibold, design: .rounded)).monospacedDigit()
+                    Text(SubscriptionRow.points(row.point.remainingPercent) + "%")
+                        .font(.system(size: 17, weight: .semibold, design: .rounded)).monospacedDigit().lineLimit(1)
                         .foregroundStyle(light.color)
                 }
             }
             if let row {
-                Text(row.label).font(.system(size: 11)).foregroundStyle(ink.secondary).lineLimit(1)
+                Text(row.label).font(.system(size: 10)).foregroundStyle(ink.secondary).lineLimit(1)
                 if let reset = row.point.resetsAt {
                     Text(reset > model.now
                          ? L("距重置 {{0}}", L(ResetTimeDisplay.remaining(until: reset, now: model.now))) + " · " + SubscriptionReport.localStamp(reset)
                          : L("重置时间已到，等待新读数。"))
-                        .font(.system(size: 10, design: .monospaced)).foregroundStyle(ink.secondary).lineLimit(2)
+                        .font(.system(size: 9, design: .monospaced)).foregroundStyle(ink.secondary).lineLimit(2)
                 } else {
-                    Text(L("重置时间未知")).font(.system(size: 10)).foregroundStyle(ink.secondary)
+                    Text(L("重置时间未知")).font(.system(size: 9)).foregroundStyle(ink.secondary)
                 }
-                Text(row.outlook).font(.system(size: 11)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(row.outlook).font(.system(size: 10)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(L(model.providerStatusMessage(provider))).font(.system(size: 11)).foregroundStyle(ink.secondary)
-                    .lineLimit(3).fixedSize(horizontal: false, vertical: true).frame(minHeight: 48, alignment: .topLeading)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).card()
+        }.padding(14).frame(maxWidth: .infinity, alignment: .leading).card()
     }
     @ViewBuilder private var firstLaunchConnections: some View {
         if !model.hasAnyCurrentProviderReading {
@@ -266,7 +281,7 @@ struct Dashboard: View {
             Text(detail).font(.system(size: 11)).foregroundStyle(ink.secondary).fixedSize(horizontal: false, vertical: true)
             Button(actionTitle, action: action).buttonStyle(InstrumentButtonStyle())
                 .font(.system(size: 11, weight: .medium)).disabled(provider == "Claude" && model.claudeBridgeConnecting)
-        }.padding(14).frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading)
+        }.padding(12).frame(maxWidth: .infinity, minHeight: 108, alignment: .topLeading)
             .background(ink.background.opacity(0.48), in: RoundedRectangle(cornerRadius: 10))
     }
     private var settings: some View {

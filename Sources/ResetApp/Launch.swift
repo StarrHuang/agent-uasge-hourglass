@@ -82,16 +82,21 @@ private final class DashboardWindowController: NSObject, ObservableObject, NSWin
             hostingController.rootView = root
         } else {
             let host = NSHostingController(rootView: root)
-            let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1240, height: 1000),
-                                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                                 backing: .buffered, defer: false)
+            let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
+            let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+            let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 900)
+            let usable = NSWindow.contentRect(forFrameRect: visible.insetBy(dx: 12, dy: 12), styleMask: style)
+            let size = NSSize(width: min(1240, usable.width), height: min(860, usable.height))
+            let panel = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: style,
+                                 backing: .buffered, defer: false, screen: screen)
             panel.identifier = NSUserInterfaceItemIdentifier("dashboard")
             panel.title = "Agent uasge Hourglass"
-            panel.minSize = NSSize(width: 1000, height: 760)
+            panel.contentMinSize = NSSize(width: min(960, size.width), height: min(580, size.height))
             panel.isReleasedWhenClosed = false
             panel.contentViewController = host
             panel.delegate = self
-            panel.center()
+            panel.setFrameOrigin(NSPoint(x: visible.midX - panel.frame.width / 2,
+                                         y: visible.midY - panel.frame.height / 2))
             hostingController = host
             window = panel
         }
@@ -289,7 +294,7 @@ enum Launch {
         ResetDesktopApp.main()
     }
     @MainActor static func render(model: AppModel, destination: String, popover: Bool = false, narrow: Bool = false) throws {
-        let size = popover ? NSSize(width: 420, height: min(760, (NSScreen.main?.visibleFrame.height ?? 900) - 80)) : NSSize(width: narrow ? 1000 : 1260, height: narrow ? 760 : model.page == "radar" ? 1000 : 1170)
+        let size = popover ? NSSize(width: 420, height: min(695, (NSScreen.main?.visibleFrame.height ?? 900) - 80)) : NSSize(width: narrow ? 960 : 1260, height: narrow ? 640 : model.page == "radar" ? 1000 : 1170)
         try renderView(Group {
             if popover { QuotaPopover(model: model, openDashboard: {}) }
             else { Dashboard(model: model) }

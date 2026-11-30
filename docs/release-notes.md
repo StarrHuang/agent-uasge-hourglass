@@ -1,15 +1,15 @@
 ## English
 
-Compare Codex, Claude Code and Antigravity quotas from the menu bar. Select a provider to see its usage curve. Reset countdowns and hourly token activity now follow your Mac’s time zone. The app starts in the menu bar, with optional launch at login and a daily check for updates.
+Select Codex, Claude or Antigravity in the menu bar to see its reset time, forecast and usage curve together. Tibo alerts appear above the quota tiles. The dashboard opens to fit your display, with more room for quota values and the next reset.
 
 ## 简体中文
 
-在菜单栏对照 Codex、Claude Code 和 Antigravity 的额度，点选服务即可查看消耗曲线。重置时间和分小时 token 明细跟随 Mac 的时区。启动后直接驻留菜单栏，可选登录时启动，并每天检查新版本。
+在菜单栏点选 Codex、Claude 或 Antigravity，即可在同一屏查看重置时间、预测余量和消耗曲线。有 Tibo 临时重置消息时，提醒出现在额度卡上方。主窗口按屏幕可用空间打开，额度数字与最近重置更容易对照。
 
 ## 日本語
 
-メニューバーで Codex、Claude Code、Antigravity の残量を見比べ、サービスを選んで推移を確認できます。リセット時刻と時間帯別トークン数には Mac のタイムゾーンを使います。起動時はメニューバーに常駐します。ログイン時の起動を設定でき、新しいバージョンを毎日確認します。
+メニューバーで Codex、Claude、Antigravity のいずれかを選ぶと、リセット時刻、残量予測、使用履歴をまとめて確認できます。Tibo の臨時リセット通知は利用枠の上部に表示されます。ダッシュボードは画面に収まるサイズで開きます。
 
 ## 한국어
 
-메뉴 막대에서 Codex, Claude Code, Antigravity의 한도를 비교하고 서비스를 선택해 사용량 그래프를 확인할 수 있습니다. 초기화 시각과 시간별 토큰 사용량은 Mac의 시간대를 따릅니다. 앱은 메뉴 막대에서 시작하며 로그인 시 실행을 설정할 수 있습니다. 새 버전은 매일 확인합니다.
+메뉴 막대에서 Codex, Claude 또는 Antigravity를 선택하면 초기화 시각과 예상 잔여 한도, 사용 추이를 한 화면에서 볼 수 있습니다. Tibo 임시 초기화 알림은 한도 카드 위에 표시됩니다. 대시보드는 화면의 사용 가능한 공간에 맞춰 열립니다.

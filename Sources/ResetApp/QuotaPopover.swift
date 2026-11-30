@@ -26,7 +26,6 @@ struct QuotaPopover: View {
                 QuotaBrandBadge().frame(width: 26, height: 26)
                 Text("Agent uasge Hourglass").font(.system(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
-                Text(L("多提供方额度")).font(.system(size: 12)).foregroundStyle(muted)
                 Button {
                     model.page = "dashboard"
                     openDashboard()
@@ -36,10 +35,12 @@ struct QuotaPopover: View {
             Divider().overlay(.white.opacity(0.06))
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    providerOverview
                     globalEventBanner
-                    providerHistoryChart
+                    providerOverview
                     if !model.hasAnyCurrentProviderReading { quickConnection }
+                    if model.mainWindow != nil || model.hasAnyCurrentProviderReading || !model.providerHistorySeries.isEmpty {
+                        providerHistoryChart
+                    }
                     if let window = model.mainWindow {
                         DisclosureGroup(L("Codex 深度分析")) {
                             if showsCompactTemporarySummary {
@@ -74,26 +75,20 @@ struct QuotaPopover: View {
                 }.padding(14)
             }
             Divider().overlay(.white.opacity(0.06))
-            VStack(spacing: 6) {
-                HStack(spacing: 12) {
-                    Button { Task { await model.refresh() } } label: { Label(model.refreshing ? L("读取中…") : L("刷新"), systemImage: "arrow.clockwise") }
-                        .disabled(model.refreshing)
-                    Button(L("驾驶舱")) { model.page = "dashboard"; openDashboard() }
-                    Spacer()
-                    Button(L("退出")) { NSApp.terminate(nil) }
+            HStack(spacing: 8) {
+                Button { Task { await model.refresh() } } label: {
+                    Label(model.refreshing ? L("读取中…") : L("刷新"), systemImage: "arrow.clockwise")
+                }.disabled(model.refreshing)
+                Text(latestProviderSample.map { clock($0) } ?? L("尚无读数"))
+                    .font(.caption.monospacedDigit()).foregroundStyle(muted)
+                Spacer()
+                if let release = releases.availableRelease {
+                    Link(L("可更新到 {{0}}", release.version), destination: release.url).foregroundStyle(blue)
                 }
-                HStack(spacing: 8) {
-                    if let release = releases.availableRelease {
-                        Link(L("可更新到 {{0}}", release.version), destination: release.url)
-                            .font(.system(size: 10, weight: .medium)).foregroundStyle(blue)
-                    }
-                    Spacer(minLength: 4)
-                    Text(latestProviderSample.map { L("更新 {{0}}", String(describing: clock($0))) } ?? L("尚无读数"))
-                        .font(.system(size: 10, design: .monospaced)).foregroundStyle(muted)
-                }
-            }.buttonStyle(.plain).font(.system(size: 11)).padding(.horizontal, 20).padding(.vertical, 9)
+                Button(L("退出")) { NSApp.terminate(nil) }
+            }.buttonStyle(.plain).font(.system(size: 12)).padding(.horizontal, 16).padding(.vertical, 10)
         }
-        .frame(width: 420, height: min(760, (NSScreen.main?.visibleFrame.height ?? 900) - 80))
+        .frame(width: 420, height: min(695, (NSScreen.main?.visibleFrame.height ?? 900) - 80))
         .foregroundStyle(.white).background(.ultraThinMaterial)
         .background(Color(red: 0.09, green: 0.115, blue: 0.15).opacity(0.8))
         .preferredColorScheme(.dark)
@@ -102,14 +97,26 @@ struct QuotaPopover: View {
         .environment(\.locale, AppLanguage.locale)
     }
     private var providerOverview: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(L("三项服务额度与重置")).font(.system(size: 13, weight: .semibold))
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(L("剩余额度")).font(.headline)
                 Spacer()
-                Text(L("7 天模式预测到重置")).font(.system(size: 9)).foregroundStyle(muted)
+                Text(L("按近 7 天作息预测")).font(.caption).foregroundStyle(muted)
             }
-            ForEach(providerOrder, id: \.self) { provider in
-                providerCard(provider)
+            HStack(spacing: 6) {
+                ForEach(providerOrder, id: \.self) { provider in
+                    providerCard(provider)
+                }
+            }
+            if let row = model.providerSummaryRows[historyProvider] {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(row.label + " · " + (row.point.resetsAt.map { L("重置时间：") + SubscriptionReport.localStamp($0) } ?? L("重置时间未知")))
+                        .foregroundStyle(muted)
+                    Text(row.outlook)
+                }.font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(L(model.providerStatusMessage(historyProvider)))
+                    .font(.callout).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -124,8 +131,16 @@ struct QuotaPopover: View {
                     Image(systemName: "sparkles").foregroundStyle(Color.orange)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(L("Tibo 重置消息")).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
-                        Text(advice.summary ?? advice.targetName).font(.system(size: 10)).foregroundStyle(muted)
-                            .lineLimit(2).multilineTextAlignment(.leading)
+                        if advice.state == .upcoming, let pace = model.temporaryResetPace, let left = pace.projectedRemainingAtDeadline {
+                            Text(L("临时重置前预计剩余 {{0}}%", SubscriptionRow.points(left)))
+                                .font(.callout).foregroundStyle(.white)
+                            if pace.state == .tooSlow, let multiplier = pace.speedMultiplier {
+                                Text(String(format: L("建议加速至 %.2f×"), multiplier)).font(.caption).foregroundStyle(.orange)
+                            }
+                        } else {
+                            Text(advice.summary ?? advice.targetName).font(.caption).foregroundStyle(muted)
+                                .lineLimit(2).multilineTextAlignment(.leading)
+                        }
                     }
                     Spacer(minLength: 2)
                     Text(advice.deadline.map { L(ResetTimeDisplay.remaining(until: $0, now: model.now)) } ?? L("时间未明确"))
@@ -141,35 +156,34 @@ struct QuotaPopover: View {
     private func providerCard(_ provider: String) -> some View {
         let row = model.providerSummaryRows[provider]
         let light = row.map(model.runwayLight(for:)) ?? .unknown
-        return VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(provider).font(.system(size: 12, weight: .semibold))
-                Spacer()
-                if let row {
-                    Text(L("剩余 {{0}}", SubscriptionRow.points(row.point.remainingPercent) + "%"))
-                        .font(.system(size: 15, weight: .semibold, design: .rounded)).monospacedDigit()
-                        .foregroundStyle(light.color)
-                } else {
-                    Text(L(model.providerStatusMessage(provider))).font(.system(size: 10)).foregroundStyle(muted)
-                        .lineLimit(1).truncationMode(.tail)
+        let selected = provider == historyProvider
+        return Button {
+            historyProvider = provider
+        } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 5) {
+                    Circle().fill(light.color).frame(width: 6, height: 6)
+                    Text(provider).font(.system(size: 12, weight: .semibold))
                 }
-            }
-            if let row {
-                Text(row.label).font(.system(size: 9)).foregroundStyle(muted).lineLimit(1).truncationMode(.tail)
-                HStack(alignment: .top, spacing: 5) {
-                    Image(systemName: "clock").font(.system(size: 9)).foregroundStyle(muted).padding(.top, 1)
-                    Text(resetSummary(row)).font(.system(size: 9, design: .monospaced)).foregroundStyle(muted).lineLimit(2)
-                }
-                HStack(alignment: .top, spacing: 5) {
-                    Image(systemName: "chart.line.uptrend.xyaxis").font(.system(size: 9)).foregroundStyle(blue).padding(.top, 1)
-                    Text(row.outlook).font(.system(size: 10)).foregroundStyle(.white.opacity(0.88)).lineLimit(2)
-                }
-            }
+                Text(row.map { SubscriptionRow.points($0.point.remainingPercent) + "%" } ?? "—")
+                    .font(.system(size: 23, weight: .semibold, design: .rounded)).monospacedDigit()
+                HStack(spacing: 3) {
+                    Image(systemName: "clock")
+                    if let reset = row?.point.resetsAt, reset > model.now {
+                        Text(span(reset.timeIntervalSince(model.now)))
+                    } else {
+                        Text("—")
+                    }
+                }.font(.system(size: 11)).foregroundStyle(muted).monospacedDigit()
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                .background(selected ? blue.opacity(0.10) : ink.panel, in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(selected ? blue : .clear, lineWidth: 1.5))
         }
-        .padding(.horizontal, 10).padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ink.panel, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(light.color.opacity(row == nil ? 0.06 : 0.22), lineWidth: 1))
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(provider)
+        .accessibilityValue(row.map { L("剩余 {{0}}", SubscriptionRow.points($0.point.remainingPercent) + "%") + " · " + resetSummary($0) + " · " + $0.outlook } ?? L(model.providerStatusMessage(provider)))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
     private func resetSummary(_ row: SubscriptionRow) -> String {
         guard let reset = row.point.resetsAt else { return L("重置时间未知") }
@@ -179,12 +193,13 @@ struct QuotaPopover: View {
     }
     private var providerHistoryChart: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(L("提供方历史曲线 · 7 天")).font(.system(size: 13, weight: .semibold))
-            Picker(L("选择提供方"), selection: $historyProvider) {
-                ForEach(providerOrder, id: \.self) { provider in Text(provider).tag(provider) }
-            }.pickerStyle(.segmented).labelsHidden()
-            if historyProvider == "Codex", let window = model.mainWindow {
-                historyChart(window)
+            HStack(alignment: .firstTextBaseline) {
+                Text(L("额度轨迹")).font(.headline)
+                Spacer()
+                Text(historyProvider).font(.caption).foregroundStyle(muted)
+            }
+            if historyProvider == "Codex", model.mainWindow != nil {
+                historyChart
             } else if let series = selectedProviderSeries {
                 nonCodexHistoryChart(series)
             } else {
@@ -216,7 +231,7 @@ struct QuotaPopover: View {
         let start = model.now.addingTimeInterval(-7 * 24 * 3600)
         let points = series.points.filter { $0.sampledAt >= start && $0.sampledAt <= model.now }
         return VStack(alignment: .leading, spacing: 6) {
-            Text(series.label).font(.system(size: 10)).foregroundStyle(muted).lineLimit(1).truncationMode(.middle)
+            Text(series.label + " · " + L("7 天")).font(.system(size: 11)).foregroundStyle(muted).lineLimit(1).truncationMode(.middle)
             Chart {
                 ForEach(Array(points.enumerated()), id: \.offset) { _, point in
                     LineMark(x: .value(L("时间"), point.sampledAt), y: .value(L("剩余"), point.remainingPercent),
@@ -232,9 +247,14 @@ struct QuotaPopover: View {
                 AxisGridLine().foregroundStyle(.white.opacity(0.08))
                 AxisValueLabel { if let value = value.as(Int.self) { Text("\(value)%").font(.system(size: 8)).foregroundStyle(muted) } }
             } }
-            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine().foregroundStyle(.white.opacity(0.04))
-                AxisValueLabel(format: .dateTime.weekday(.abbreviated)).font(.system(size: 8)).foregroundStyle(muted)
+                AxisValueLabel {
+                    if let date = value.as(Date.self) {
+                        Text(date.formatted(.dateTime.weekday(.abbreviated).locale(AppLanguage.locale)))
+                            .font(.system(size: 10)).foregroundStyle(muted)
+                    }
+                }
             } }
             .frame(height: 120)
             Text(points.count < 2 ? L("还没有足够样本绘制曲线。") : L("历史只包含本机实际收到的采样。"))
@@ -450,30 +470,12 @@ struct QuotaPopover: View {
             Spacer()
         }.padding(.horizontal, 4)
     }
-    func historyChart(_ window: QuotaWindow) -> some View {
+    private var historyChart: some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) { Text(L("额度轨迹")).font(.system(size: 13, weight: .bold)); Text(L("按分钟聚合 · 剩余额度")).font(.system(size: 9)).foregroundStyle(muted) }
-                    Spacer()
-                }
-                Picker(L("时间范围"), selection: $rangeHours) {
-                    Text("1h").tag(1.0); Text("6h").tag(6.0); Text("24h").tag(24.0); Text(L("1周")).tag(168.0); Text(L("1月")).tag(720.0); Text(L("1年")).tag(8760.0)
-                }.labelsHidden().pickerStyle(.segmented).tint(ink.accent).frame(maxWidth: .infinity)
-            }
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top) {
-                    metric(L("周剩余"), String(format: "%.1f%%", 100 - window.usedPercent), color: blue)
-                    metric(L("采样点"), "\(analysis?.points.count ?? 0)", color: .white)
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 6) {
-                        Text(L("最大区间下降")).font(.system(size: 10)).foregroundStyle(muted)
-                        if let change = analysis?.maximumDrop {
-                            Text("−\(String(format: "%.1f", change.dropPercent))% / \(String(format: "%.0f", change.intervalMinutes))min")
-                                .font(.system(size: 14, weight: .semibold, design: .monospaced)).foregroundStyle(blue)
-                        } else { Text(L("尚无下降记录")).font(.system(size: 11)).foregroundStyle(muted) }
-                    }
-                }
+            Picker(L("时间范围"), selection: $rangeHours) {
+                Text("1h").tag(1.0); Text("6h").tag(6.0); Text("24h").tag(24.0); Text(L("1周")).tag(168.0); Text(L("1月")).tag(720.0); Text(L("1年")).tag(8760.0)
+            }.labelsHidden().pickerStyle(.segmented).tint(ink.accent)
+            VStack(alignment: .leading, spacing: 8) {
                 let points = analysis?.points ?? []
                 let axisDates = (0...3).map { model.now.addingTimeInterval(-rangeHours * 3600 * Double(3 - $0) / 3) }
                 Chart {
@@ -492,20 +494,25 @@ struct QuotaPopover: View {
                             let anchor: UnitPoint = abs(date.timeIntervalSince(model.now)) < 1 ? .topTrailing
                                 : abs(date.timeIntervalSince(axisDates[0])) < 1 ? .topLeading : .top
                             AxisValueLabel(anchor: anchor) {
-                                Text(date, format: rangeHours > 24 ? .dateTime.month().day() : .dateTime.hour().minute())
+                                Text(date.formatted((rangeHours > 24 ? Date.FormatStyle.dateTime.month().day() : .dateTime.hour().minute()).locale(AppLanguage.locale)))
                                     .font(.system(size: 9, design: .monospaced)).foregroundStyle(muted)
                             }
                         }
                     } }
                     .frame(height: 150)
-                if let first = points.first, let last = points.last {
-                    Text(L("当前范围内观测 {{0}} {{1}} – {{2}} {{3}} · 不补造更早历史", String(describing: shortDate(first.sampledAt)), String(describing: clock(first.sampledAt)), String(describing: shortDate(last.sampledAt)), String(describing: clock(last.sampledAt))))
-                        .font(.system(size: 9)).foregroundStyle(muted)
-                } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(L("采样点") + "  " + String(points.count))
+                    Spacer()
+                    if let change = analysis?.maximumDrop {
+                        Text(L("最大区间下降") + "  −" + String(format: "%.1f%%", change.dropPercent)
+                             + " / " + L("{{0}} 分钟", String(format: "%.0f", change.intervalMinutes)))
+                    }
+                }.font(.caption.monospacedDigit()).foregroundStyle(muted)
+                if points.isEmpty {
                     Text(L("所选范围内暂无采样。历史从本机首次记录开始，不回填过去数据。"))
                         .font(.system(size: 9)).foregroundStyle(muted)
                 }
-            }.padding(12).popoverCard(blue)
+            }
         }
     }
     var changes: some View {
@@ -528,7 +535,6 @@ struct QuotaPopover: View {
             Text(L("记录为相邻采样区间内变化，不推断具体消耗发生时刻或模型。")).font(.system(size: 9)).foregroundStyle(muted).lineSpacing(3)
         }.padding(.horizontal, 3)
     }
-    func metric(_ title: String, _ value: String, color: Color) -> some View { VStack(alignment: .leading, spacing: 6) { Text(title).font(.system(size: 10)).foregroundStyle(muted); Text(value).font(.system(size: 21, weight: .bold, design: .rounded)).foregroundStyle(color) } }
     func clock(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = AppLanguage.locale
