@@ -6,7 +6,8 @@ repo='StarrHuang/agent-uasge-hourglass'
 release_archive='AgentUasgeHourglass-macOS-universal.zip'
 app_name='Agent uasge Hourglass'
 bundle_id='local.codexreset.desktop'
-install_root="${CODEXRESET_INSTALL_DIR:-$HOME/Applications}"
+install_root="${CODEXRESET_INSTALL_DIR:-}"
+system_apps='/Applications'
 archive=''
 launch=1
 language="${CODEXRESET_LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}"
@@ -46,10 +47,14 @@ message() {
     zh:identity) printf '目标路径已有身份不匹配的应用，已拒绝覆盖。' ;;
     ja:identity) printf '保存先に識別情報が一致しないアプリがあるため、上書きを拒否しました。' ;;
     ko:identity) printf '대상 경로의 앱 식별 정보가 일치하지 않아 덮어쓰기를 거부했습니다.' ;;
-    en:running) printf 'Quit Agent uasge Hourglass from the menu bar before installing or updating.' ;;
-    zh:running) printf '安装或更新前，请先从菜单栏退出 Agent uasge Hourglass。' ;;
-    ja:running) printf 'インストールまたは更新の前に、メニューバーから Agent uasge Hourglass を終了してください。' ;;
-    ko:running) printf '설치 또는 업데이트하기 전에 메뉴 막대에서 Agent uasge Hourglass를 종료하세요.' ;;
+    en:running) printf 'The existing app could not quit. Close it and retry.' ;;
+    zh:running) printf '旧版未能退出，请关闭后重试。' ;;
+    ja:running) printf '使用中のアプリを終了できません。閉じてから再試行してください。' ;;
+    ko:running) printf '실행 중인 앱을 종료할 수 없습니다. 앱을 닫고 다시 시도하세요.' ;;
+    en:busy) printf 'Another Hourglass installation is in progress.' ;;
+    zh:busy) printf '另一个 Hourglass 安装程序正在运行。' ;;
+    ja:busy) printf '別の Hourglass インストールが進行中です。' ;;
+    ko:busy) printf '다른 Hourglass 설치가 진행 중입니다.' ;;
     en:installed) printf 'Installed Agent uasge Hourglass %s: %s\n' "$2" "$3" ;;
     zh:installed) printf '已安装 Agent uasge Hourglass %s：%s\n' "$2" "$3" ;;
     ja:installed) printf 'Agent uasge Hourglass %s をインストールしました: %s\n' "$2" "$3" ;;
@@ -77,7 +82,10 @@ new_target_installed=0
 preserve_staging=0
 moved_originals=()
 moved_paths=()
-target="$install_root/$app_name.app"
+secondary_stage=''
+lock=''
+target=''
+restart_on_failure=''
 cleanup() {
   if [ "$committed" -eq 0 ] && [ -n "$staging" ]; then
     if [ "$new_target_installed" -eq 1 ] && [ -e "$target" ]; then
@@ -91,7 +99,12 @@ cleanup() {
       fi
     done
   fi
-  if [ -n "$staging" ] && [ "$preserve_staging" -eq 0 ]; then rm -rf "$staging"; fi
+  if [ "$preserve_staging" -eq 0 ]; then
+    if [ -n "$staging" ]; then rm -rf "$staging"; fi
+    if [ -n "$secondary_stage" ]; then rm -rf "$secondary_stage"; fi
+  fi
+  if [ "$committed" -eq 0 ] && [ -d "$restart_on_failure" ]; then open "$restart_on_failure" || :; fi
+  if [ -n "$lock" ]; then rm -f "$lock"; fi
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -132,40 +145,83 @@ printf '%s\n' "$signature_details" | grep -Fx 'Signature=adhoc' >/dev/null || fa
 binary_description=$(/usr/bin/file -b "$source_app/Contents/MacOS/CodexReset")
 case "$binary_description" in *"$(uname -m)"*) ;; *) fail arch ;; esac
 
-mkdir -p "$install_root"
-[ ! -L "$target" ] || fail identity
-if [ -e "$target" ]; then
-  target_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$target/Contents/Info.plist" 2>/dev/null || true)
-  target_executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$target/Contents/Info.plist" 2>/dev/null || true)
-  [ "$target_id" = "$bundle_id" ] && [ -n "$target_executable" ] && [ -f "$target/Contents/MacOS/$target_executable" ] || fail identity
+is_our_app() {
+  [ ! -L "$1" ] && [ -f "$1/Contents/MacOS/CodexReset" ] &&
+    [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null)" = "$bundle_id" ] &&
+    [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$1/Contents/Info.plist" 2>/dev/null)" = 'CodexReset' ]
+}
+
+# An explicit destination is isolated. For a normal upgrade, reuse an existing
+# installation and consolidate same-identity copies in both Applications folders.
+roots=()
+if [ -n "$install_root" ]; then
+  mkdir -p "$install_root"
+  install_root=$(cd "$install_root" && pwd -P)
+  roots+=("$install_root")
+else
+  # Keep a shared installation available to other users when both exist.
+  roots+=("$system_apps" "$HOME/Applications")
+  for root in "${roots[@]}"; do
+    for candidate in "$root"/*.app; do
+      if is_our_app "$candidate"; then install_root="$root"; break 2; fi
+    done
+  done
+  install_root=${install_root:-"$HOME/Applications"}
+  mkdir -p "$install_root"
 fi
+target="$install_root/$app_name.app"
+# shlock is supplied by macOS and recovers abandoned PID locks.
+pending_lock="$install_root/.agent-hourglass-install.lock"
+[ -w "$install_root" ] || { printf '%s\n' "$install_root: permission denied" >&2; exit 1; }
+/usr/bin/shlock -p "$$" -f "$pending_lock" || fail busy
+lock="$pending_lock"
+[ ! -L "$target" ] || fail identity
+if [ -e "$target" ]; then is_our_app "$target" || fail identity; fi
 
-legacy_paths=(
-  "$install_root/Codex Jet.app"
-  "$install_root/CodexJet.app"
-  "$install_root/Codex Reset.app"
-  "$install_root/CodexReset.app"
-  "$install_root/Agent Hourglass.app"
-  "$install_root/AgentHourglass.app"
-  "$install_root/Agent 沙漏-Usage & reset bar.app"
-)
 originals=()
-for candidate in "${legacy_paths[@]}" "$target"; do
-  [ -e "$candidate" ] || continue
-  [ ! -L "$candidate" ] && [ -d "$candidate" ] || continue
-  candidate_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$candidate/Contents/Info.plist" 2>/dev/null || true)
-  candidate_executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$candidate/Contents/Info.plist" 2>/dev/null || true)
-  if [ "$candidate_id" = "$bundle_id" ] && [ -n "$candidate_executable" ] && [ -f "$candidate/Contents/MacOS/$candidate_executable" ]; then
-    lsof -t "$candidate/Contents/MacOS/$candidate_executable" >/dev/null 2>&1 && fail running
-    originals+=("$candidate")
-  fi
+for root in "${roots[@]}"; do
+  for candidate in "$root"/*.app; do
+    if is_our_app "$candidate"; then originals+=("$candidate"); fi
+  done
 done
-
 staging=$(mktemp -d "$install_root/.agent-hourglass-stage.XXXXXX")
 ditto "$source_app" "$staging/new.app"
 codesign --verify --deep --strict "$staging/new.app" || fail bundle
 for i in "${!originals[@]}"; do
-  staged_path="$staging/previous-$i.app"
+  candidate=${originals[$i]}
+  if [ "${candidate%/*}" != "$install_root" ] && [ -z "$secondary_stage" ]; then
+    secondary_stage=$(mktemp -d "${candidate%/*}/.agent-hourglass-stage.XXXXXX")
+  fi
+  if lsof -t "$candidate/Contents/MacOS/CodexReset" >/dev/null 2>&1; then
+    restart_on_failure=$candidate
+  fi
+done
+if [ -n "$restart_on_failure" ]; then
+  osascript -l JavaScript - "${originals[@]}" <<'JXA' || fail running
+ObjC.import('AppKit')
+function run(paths) {
+    const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier('local.codexreset.desktop')
+    for (let i = 0; i < apps.count; i++) {
+        const app = apps.objectAtIndex(i)
+        if (paths.includes(ObjC.unwrap(app.bundleURL.path)) && !app.terminate) {
+            throw new Error('Quit request declined')
+        }
+    }
+}
+JXA
+  for i in "${!originals[@]}"; do
+    candidate=${originals[$i]}
+    for ((attempt=0; attempt<25; attempt++)); do
+      lsof -t "$candidate/Contents/MacOS/CodexReset" >/dev/null 2>&1 || break
+      sleep 0.2
+    done
+    lsof -t "$candidate/Contents/MacOS/CodexReset" >/dev/null 2>&1 && fail running
+  done
+fi
+for i in "${!originals[@]}"; do
+  original=${originals[$i]}
+  if [ "${original%/*}" = "$install_root" ]; then staged_path="$staging/previous-$i.app"
+  else staged_path="$secondary_stage/previous-$i.app"; fi
   moved_originals+=("${originals[$i]}")
   moved_paths+=("$staged_path")
   mv "${originals[$i]}" "$staged_path"

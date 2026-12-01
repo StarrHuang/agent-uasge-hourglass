@@ -11,10 +11,10 @@ See how much Codex, Claude Code and Antigravity quota you have left, and which w
 ## Install on macOS 14 or later
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.24.0/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v2/scripts/install.sh | bash
 ```
 
-Quit any older version before upgrading. The installer checks the download and installs the universal app in your Applications folder. The release is ad-hoc signed. Apple has not notarized it.
+The installer verifies the download, quits the running copy, and replaces it in place. A first install goes in your Applications folder. The release is ad-hoc signed and has not been notarized by Apple.
 
 [Releases](https://github.com/StarrHuang/agent-uasge-hourglass/releases/latest) · [Installation, updates and source builds](docs/deployment.md) · [License Apache-2.0](LICENSE)
 

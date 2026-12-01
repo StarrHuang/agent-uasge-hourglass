@@ -6,7 +6,8 @@ archive=${1:-"$root/dist/AgentUasgeHourglass-macOS-universal.zip"}
 [ -f "$archive" ] || { echo "Archive not found: $archive" >&2; exit 1; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/agent-hourglass-installer-test.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-source_app="${AGENT_HOURGLASS_TEST_APP:-$root/dist/Agent uasge Hourglass.app}"
+ditto -x -k "$archive" "$work/fixture.noindex"
+source_app="$work/fixture.noindex/Agent uasge Hourglass.app"
 
 mkdir -p "$work/migration"
 for name in \
@@ -32,6 +33,33 @@ for name in \
   [ ! -e "$work/migration/$name" ] || { echo "Legacy app was not migrated: $name" >&2; exit 1; }
 done
 
+# Exercise default selection with two isolated Applications folders.
+system_apps="$work/system/Applications"
+fixture_home="$work/user"
+user_apps="$fixture_home/Applications"
+mkdir -p "$system_apps" "$user_apps"
+sed "s|^system_apps='/Applications'$|system_apps='$system_apps'|" "$root/scripts/install.sh" > "$work/install.sh"
+chmod +x "$work/install.sh"
+default_install() {
+  HOME="$fixture_home" CODEXRESET_INSTALL_DIR='' "$work/install.sh" --archive "$archive" --no-launch
+}
+ditto "$source_app" "$system_apps/Renamed build.app"
+default_install
+[ -d "$system_apps/Agent uasge Hourglass.app" ] && [ ! -e "$system_apps/Renamed build.app" ]
+[ ! -e "$user_apps/Agent uasge Hourglass.app" ]
+ditto "$source_app" "$user_apps/Codex Reset 2.app"
+mkdir "$user_apps/Unrelated.app"
+default_install
+[ -d "$system_apps/Agent uasge Hourglass.app" ] && [ ! -e "$user_apps/Codex Reset 2.app" ]
+[ -d "$user_apps/Unrelated.app" ]
+ditto "$source_app" "$user_apps/Rollback fixture.app"
+HOME="$fixture_home" "$work/install.sh" --archive "$archive" --destination "$work/isolated" --no-launch
+[ -d "$user_apps/Rollback fixture.app" ] && [ -d "$system_apps/Agent uasge Hourglass.app" ]
+/usr/bin/shlock -p "$$" -f "$system_apps/.agent-hourglass-install.lock"
+if default_install; then echo "Concurrent installation was not rejected." >&2; exit 1; fi
+[ -d "$user_apps/Rollback fixture.app" ]
+rm "$system_apps/.agent-hourglass-install.lock"
+
 mkdir -p "$work/failbin" "$work/rollback"
 for name in 'Codex Jet.app' 'Agent 沙漏-Usage & reset bar.app'; do
   ditto "$source_app" "$work/rollback/$name"
@@ -52,6 +80,10 @@ fi
   exit 1
 }
 
+if PATH="$work/failbin:$PATH" default_install; then
+  echo 'Default installer accepted an injected move failure.' >&2; exit 1
+fi
+[ -d "$user_apps/Rollback fixture.app" ] && [ -d "$system_apps/Agent uasge Hourglass.app" ]
 mkdir -p "$work/fail-ditto-bin" "$work/preexisting/Agent uasge Hourglass.app"
 ditto "$source_app" "$work/preexisting/Agent uasge Hourglass.app"
 printf 'preexisting installation\n' >"$work/preexisting/Agent uasge Hourglass.app/preserve-me.txt"

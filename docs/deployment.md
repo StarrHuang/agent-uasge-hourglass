@@ -7,17 +7,17 @@ The app requires macOS 14 or later. `AgentUasgeHourglass-macOS-universal.zip` co
 Run the installer from Terminal. It downloads the public release and verifies its checksum without requiring a GitHub sign-in.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.24.0/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v2/scripts/install.sh | bash
 ```
 
-For an existing clone, quit Agent uasge Hourglass, update the checkout, and rerun the installer:
+For an existing clone, update the checkout and rerun the installer:
 
 ```sh
 git pull --ff-only
 ./scripts/install.sh
 ```
 
-The installer checks the release SHA-256, expected app bundle identity, ad-hoc signature, and CPU architecture, then installs to `~/Applications/Agent uasge Hourglass.app`. It refuses to update while the app is running. The app's local data and existing service sign-ins are stored separately from the app bundle.
+After verifying the checksum, signature, identity and CPU architecture, the installer quits the running app and replaces it. It consolidates matching copies in the user and system Applications folders, and uses the user folder for a first installation. An explicit destination limits the upgrade to that directory. Local settings, history and sign-ins are preserved.
 
 To install a release archive you downloaded manually, keep `SHA256SUMS` beside the ZIP and run:
 
@@ -60,17 +60,17 @@ The release archive and checksum are written under `dist/`. Published release ar
 在终端运行下列命令。安装器会下载公开发布包并校验，无需登录 GitHub。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.24.0/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v2/scripts/install.sh | bash
 ```
 
-已有克隆仓库时，退出 Agent uasge Hourglass，更新代码后重新运行安装器：
+已有克隆仓库时，更新代码后重新运行安装器：
 
 ```sh
 git pull --ff-only
 ./scripts/install.sh
 ```
 
-安装器会校验 Release SHA-256、应用包身份、ad-hoc 签名和 CPU 架构，并安装到 `~/Applications/Agent uasge Hourglass.app`。应用运行时不会执行更新。应用数据和服务登录状态保存在应用包之外。
+安装器会校验 SHA-256、签名、应用身份和 CPU 架构，再退出运行中的旧版并原位替换。默认合并个人和系统“应用程序”文件夹中身份一致的副本。首次安装使用个人文件夹。显式指定安装目录时仅更新该目录。本机设置、历史和登录状态会保留。
 
 若已手动下载 Release 压缩包，请将 `SHA256SUMS` 与 ZIP 放在同一目录，再运行：
 
@@ -113,17 +113,17 @@ macOS 14 以降が必要です。`AgentUasgeHourglass-macOS-universal.zip` は A
 ターミナルでインストーラを実行します。公開リリースを取得してチェックサムを検証します。GitHub へのログインは不要です。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.24.0/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v2/scripts/install.sh | bash
 ```
 
-既存のクローンを更新する場合は、Agent uasge Hourglass を終了し、チェックアウトを更新してインストーラーを再実行します。
+既存のクローンでは、チェックアウトを更新してインストーラーを再実行します。
 
 ```sh
 git pull --ff-only
 ./scripts/install.sh
 ```
 
-インストーラーはリリースの SHA-256、アプリバンドルの識別情報、ad-hoc 署名、CPU アーキテクチャを確認し、`~/Applications/Agent uasge Hourglass.app` にインストールします。アプリが起動中の場合は更新しません。アプリデータとサービスのサインイン情報はアプリバンドル外に保存されます。
+チェックサム、署名、アプリの識別情報、CPU アーキテクチャを確認後、起動中の旧版を終了して置き換えます。ユーザとシステムの「アプリケーション」フォルダ内にある同一アプリをまとめます。初回はユーザのフォルダを使います。保存先を指定した場合はそのフォルダのみが対象です。設定、履歴、ログイン情報は保持されます。
 
 リリースアーカイブを手動でダウンロードした場合は、`SHA256SUMS` を ZIP と同じフォルダーに置いて、次を実行します。
 
@@ -166,17 +166,17 @@ macOS 14 이상이 필요합니다. `AgentUasgeHourglass-macOS-universal.zip`은
 터미널에서 설치 스크립트를 실행하세요. GitHub 로그인 없이 공개 릴리스를 내려받고 체크섬을 검증합니다.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.24.0/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v2/scripts/install.sh | bash
 ```
 
-기존 복제본을 업데이트할 때는 Agent uasge Hourglass를 종료하고 체크아웃을 업데이트한 다음 설치 프로그램을 다시 실행합니다.
+기존 저장소에서는 코드를 업데이트한 후 설치 프로그램을 다시 실행하세요.
 
 ```sh
 git pull --ff-only
 ./scripts/install.sh
 ```
 
-설치 프로그램은 릴리스 SHA-256, 앱 번들 식별 정보, ad-hoc 서명, CPU 아키텍처를 확인한 뒤 `~/Applications/Agent uasge Hourglass.app`에 설치합니다. 앱이 실행 중이면 업데이트하지 않습니다. 앱 데이터와 서비스 로그인 정보는 앱 번들 외부에 저장됩니다.
+체크섬, 서명, 앱 식별 정보와 CPU 아키텍처를 확인한 뒤 실행 중인 앱을 종료하고 같은 위치에 새 버전을 설치합니다. 사용자 및 시스템 응용 프로그램 폴더에서 같은 앱의 복사본을 하나로 정리합니다. 처음에는 사용자 폴더에 설치하며, 대상을 지정하면 해당 폴더만 업데이트합니다. 설정, 사용 기록과 로그인 정보는 유지됩니다.
 
 릴리스 압축 파일을 직접 다운로드했다면 `SHA256SUMS`를 ZIP과 같은 폴더에 둔 다음 아래 명령을 실행합니다.
 

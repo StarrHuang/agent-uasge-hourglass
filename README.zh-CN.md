@@ -11,10 +11,10 @@
 ## 安装到 macOS 14 或更高版本
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.24.0/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v2/scripts/install.sh | bash
 ```
 
-升级前先退出旧版。脚本校验下载文件后，把通用版应用装进个人“应用程序”文件夹。当前安装包使用临时签名，尚未经 Apple 公证。
+安装器会先校验下载文件，再退出正在运行的旧版并原位替换。首次安装默认放在个人“应用程序”文件夹。发布包使用临时签名，尚未经 Apple 公证。
 
 [下载](https://github.com/StarrHuang/agent-uasge-hourglass/releases/latest) · [安装、升级与源码构建](docs/deployment.md) · [许可证 Apache-2.0](LICENSE)
 

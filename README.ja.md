@@ -11,10 +11,10 @@ Mac のメニューバーで Codex、Claude Code、Antigravity の残量を見�
 ## macOS 14 以降にインストール
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.24.0/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v2/scripts/install.sh | bash
 ```
 
-更新前に旧版を終了してください。インストーラはダウンロードを検証し、ユニバーサルアプリをユーザの「アプリケーション」フォルダに配置します。配布版はアドホック署名済みで、Apple の公証は受けていません。
+インストーラはダウンロードを検証し、起動中の旧版を終了して同じ場所に新版をインストールします。初回はユーザの「アプリケーション」フォルダに配置します。配布版はアドホック署名済みで、Apple の公証は受けていません。
 
 [ダウンロード](https://github.com/StarrHuang/agent-uasge-hourglass/releases/latest) · [インストール・更新・ソースからのビルド](docs/deployment.md) · [ライセンス Apache-2.0](LICENSE)
 

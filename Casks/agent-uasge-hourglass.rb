@@ -10,4 +10,6 @@ cask "agent-uasge-hourglass" do
   depends_on macos: :sonoma
 
   app "Agent uasge Hourglass.app"
+
+  uninstall quit: "local.codexreset.desktop"
 end
