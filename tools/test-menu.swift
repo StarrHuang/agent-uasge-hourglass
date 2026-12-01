@@ -115,7 +115,7 @@ import ResetCore
         set(2, hours: 8)
         check(model.menuDeadline == now.addingTimeInterval(5.5 * 3600), "earliest unexpired same-account banked card is a countdown target")
         check(model.menuBarTitle == "40% 5.5h", "card expiry countdown matches the projection and suggested multiplier deadline")
-        check(model.menuBarHelp.contains("储备卡到期") && model.menuBarHelp.contains("需手动兑换") && model.menuBarHelp.contains("不会自动回补"), "card countdown explains manual redemption and no automatic refill")
+        check(model.menuBarHelp.contains("储备卡兑换截止") && model.menuBarHelp.contains("不计入本轮预计余量"), "card countdown distinguishes redemption expiry from projected quota")
         model.now = now.addingTimeInterval(340)
         check(model.menuBarTitle.hasSuffix(" 5.4h"), "countdown advances using the injected app clock")
         model.now = now
@@ -125,7 +125,7 @@ import ResetCore
         ])
         set(2, hours: 3)
         check(model.menuDeadline == now.addingTimeInterval(2 * 3600), "banked card wins when earlier than temporary and weekly resets")
-        check(model.menuBarHelp.contains("储备卡到期"), "selected card source is explained")
+        check(model.menuBarHelp.contains("储备卡兑换截止"), "selected card source is explained")
         model.bankedResets = BankedResetSnapshot(sampledAt: now, accountKey: "another-account", cards: [
             BankedResetCard(id: "card", grantedAt: now.addingTimeInterval(-3600), expiresAt: now.addingTimeInterval(1 * 3600))
         ])

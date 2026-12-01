@@ -32,6 +32,7 @@ jobs:
           ./scripts/test-reminders.sh
           ./scripts/test-reset-time.sh
           ./scripts/test-banked.sh
+          ./scripts/test-auto-redeem.sh
           ./scripts/test-menu.sh
           ./scripts/test-quota-flow.sh
           ./scripts/test-localization.sh

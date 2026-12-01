@@ -8,3 +8,5 @@ TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/codexreset-banked.XXXXXX")
 trap 'rm -rf "$TEST_DIR"' EXIT HUP INT TERM
 swiftc -parse-as-library -I "$BUILD_DIR/Modules" tools/test-banked.swift "$BUILD_DIR"/ResetCore.build/*.swift.o -o "$TEST_DIR/test-banked"
 "$TEST_DIR/test-banked"
+swiftc -parse-as-library -I "$BUILD_DIR/Modules" Sources/ResetApp/BankedAutoRedeemer.swift tools/test-banked-schedule.swift "$BUILD_DIR"/ResetCore.build/*.swift.o -o "$TEST_DIR/test-banked-schedule"
+"$TEST_DIR/test-banked-schedule"

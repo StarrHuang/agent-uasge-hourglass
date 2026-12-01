@@ -11,7 +11,7 @@ Mac のメニューバーで Codex、Claude Code、Antigravity の残量を見�
 ## macOS 14 以降にインストール
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.23.1/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.24.0/scripts/install.sh | bash
 ```
 
 更新前に旧版を終了してください。インストーラはダウンロードを検証し、ユニバーサルアプリをユーザの「アプリケーション」フォルダに配置します。配布版はアドホック署名済みで、Apple の公証は受けていません。
@@ -38,7 +38,7 @@ brew update && brew upgrade --cask StarrHuang/agent-uasge-hourglass/agent-uasge-
 
 - 各サービスの残量とリセットまでの時間を一覧で確認できます。サービスを選ぶと、記録した残量の推移が表示されます。
 - 過去 7 日間の時間帯別の消費量から、休息時間を考慮してリセット時の残量を予測します。記録が足りない場合は「不明」と表示します。
-- 任意で現地時間 22:00 に残量レポートを受け取れます。Codex では日時が示された Tibo の臨時リセットと、手動で引き換えるリセットカードの期限も確認できます。
+- 任意で現地時間 22:00 に残量レポートを受け取れます。Codex では日時が示された Tibo の臨時リセットと、リセットカードの期限も確認できます。自動交換は任意機能で、初期状態ではオフです。カードパネルから有効にできます。ログイン済みの Codex CLI に対応し、アプリの起動中かつ Mac のスリープ解除中に、カードの有効期限の最後の 10 分間だけサーバー条件を満たすカードの交換を試みます。サーバーが交換を拒否する場合があります。
 - 利用履歴は Mac 内に保存します。公開リセット情報は codex-reset.com、新しいバージョンの情報は GitHub から取得します。
 
 ## サブスクリプションを接続

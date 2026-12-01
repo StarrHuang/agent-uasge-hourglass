@@ -11,7 +11,7 @@ Mac 메뉴 막대에서 Codex, Claude Code, Antigravity의 남은 한도를 비�
 ## macOS 14 이상에 설치
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.23.1/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.24.0/scripts/install.sh | bash
 ```
 
 업데이트하기 전에 기존 앱을 종료하세요. 설치 스크립트가 다운로드 파일을 검증한 뒤 사용자 응용 프로그램 폴더에 유니버설 앱을 설치합니다. 배포판은 임시 서명을 사용하며 Apple 공증을 받지 않았습니다.
@@ -38,7 +38,7 @@ brew update && brew upgrade --cask StarrHuang/agent-uasge-hourglass/agent-uasge-
 
 - 구독별 잔여 한도와 초기화까지 남은 시간을 비교하세요. 서비스를 선택하면 기록된 한도 변화 그래프가 열립니다.
 - 지난 7일 동안 현지 시간대별로 기록한 사용량을 바탕으로 초기화 시점의 잔여 한도를 예측합니다. 기록이 부족하면 알 수 없음으로 표시합니다.
-- 원하면 매일 현지 시각 22:00에 한도 보고서를 받을 수 있습니다. Codex에서는 시각이 공지된 Tibo 임시 초기화와 저장된 초기화 카드의 만료일도 표시합니다. 카드는 직접 사용해야 합니다.
+- 원하면 매일 현지 시각 22:00에 한도 보고서를 받을 수 있습니다. Codex에서는 시각이 공지된 Tibo 임시 초기화와 저장된 초기화 카드의 만료일도 표시합니다. 자동 교환은 선택 기능이며 기본적으로 꺼져 있고 카드 패널에서 켤 수 있습니다. 로그인된 Codex CLI를 지원하며 앱이 실행 중이고 Mac이 깨어 있을 때 카드 유효 기간의 마지막 10분 동안 서버 조건을 충족하는 카드만 교환을 시도합니다. 서버가 교환을 거부할 수 있습니다.
 - 개인 사용 기록은 Mac에 저장합니다. 공개 초기화 신호는 codex-reset.com에서, 새 버전 정보는 GitHub에서 가져옵니다.
 
 ## 구독 연결

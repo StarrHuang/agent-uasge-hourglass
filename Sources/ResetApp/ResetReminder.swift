@@ -111,7 +111,7 @@ struct ResetReminder: Codable, Equatable, Sendable, Identifiable {
         } else if pace?.state == .onTrack {
             detail += L("当前速度接近目标节奏，稳稳蹬。")
         } else if pace?.state == .tooFast {
-            detail += hasBanked ? L("本轮预计提前用尽，可结合储备卡到期安排手动衔接。") : L("当前速度预计会提前用尽，留意剩余额度。")
+            detail += hasBanked ? L("本轮预计提前用尽，可结合储备卡到期安排使用。") : L("当前速度预计会提前用尽，留意剩余额度。")
         } else if remaining != nil {
             detail += L("抓紧安排要做的任务；速度样本不足时不估算加速倍数。")
         }
@@ -135,8 +135,8 @@ struct ResetReminder: Codable, Equatable, Sendable, Identifiable {
         let seconds = card.expiresAt.timeIntervalSince(now)
         let stage = seconds <= 1800 ? "30m" : seconds <= 7200 ? "2h" : "early"
         return ResetReminder(id: "banked-\(stored.accountKey)-\(card.id)|\(Int(card.expiresAt.timeIntervalSince1970))|\(stage)",
-            title: L("储备重置卡即将到期，记得安排兑换"),
-            detail: L("最早一张 {{0}} 到期（本地时间），还有 {{1}}。\n这是手动兑换截止；兑换后主额度恢复到 100%，不叠加剩余额度。打开额度驾驶舱查看按现速预计的兑换时机；临时全局重置可能覆盖余量，但不会消耗未兑换的卡。", String(describing: dateText(card.expiresAt)), String(describing: L(ResetTimeDisplay.remaining(until: card.expiresAt, now: now)))),
+            title: L("储备重置卡即将到期，请检查兑换安排"),
+            detail: L("最早一张 {{0}} 到期（本地时间），还有 {{1}}。\n这是兑换截止；兑换后主额度恢复到 100%，不叠加剩余额度。打开额度驾驶舱查看按现速预计的兑换时机；临时全局重置可能覆盖余量，但不会消耗未兑换的卡。", String(describing: dateText(card.expiresAt)), String(describing: L(ResetTimeDisplay.remaining(until: card.expiresAt, now: now)))),
             deadline: card.expiresAt, expiresAt: card.expiresAt, accelerate: false)
     }
 

@@ -19,6 +19,39 @@ final class AppModel: ObservableObject {
     @Published var error: String?
     @Published var bankedResets: BankedResetSnapshot?
     @Published var bankedError: String?
+    @Published private(set) var redemptionScope: String?
+    @Published private var autoRedeemStatusKey: String?
+    var autoRedeemStatus: String? { autoRedeemStatusKey.map { L($0) } }
+    private var autoRedeemPreference: String? {
+        guard let redemptionScope, let accountKey = snapshot?.accountKey else { return nil }
+        return "autoRedeemExpiringCard.v1." + accountKey + "." + redemptionScope
+    }
+    var canConfigureAutoRedeem: Bool { autoRedeemPreference != nil }
+    var autoRedeemEnabled: Bool {
+        guard let autoRedeemPreference else { return false }
+        return UserDefaults.standard.bool(forKey: autoRedeemPreference)
+    }
+    private lazy var autoRedeemer = BankedAutoRedeemer(
+        report: { [weak self] in self?.autoRedeemStatusKey = $0 },
+        refresh: { [weak self] in self?.refreshAfterRedemption() })
+    private var wakeObserver: AnyCancellable?
+    private var redemptionReadbackPending = false
+
+    func setAutoRedeemEnabled(_ enabled: Bool) {
+        guard let autoRedeemPreference else { return }
+        objectWillChange.send()
+        UserDefaults.standard.set(enabled, forKey: autoRedeemPreference)
+        autoRedeemStatusKey = nil
+        scheduleAutoRedeem()
+    }
+    private func scheduleAutoRedeem() {
+        guard monitoringEnabled else { return }
+        autoRedeemer.update(scope: autoRedeemEnabled ? redemptionScope : nil, snapshot: bankedResets)
+    }
+    private func refreshAfterRedemption() {
+        if refreshing { redemptionReadbackPending = true }
+        else { Task { await refresh() } }
+    }
     @Published var radar: RadarData?
     @Published var radarError: String?
     @Published var now = Date()
@@ -52,8 +85,15 @@ final class AppModel: ObservableObject {
     init(monitoringEnabled: Bool = true) { self.monitoringEnabled = monitoringEnabled }
     func startMonitoring() {
         guard monitoringEnabled, monitor == nil else { return }
+        wakeObserver = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .sink { [weak self] _ in
+                Task { @MainActor in
+                    self?.autoRedeemer.schedule()
+                    await self?.refresh()
+                }
+            }
         monitor = Task {
-            await reminders.start(requestEveningPermission: evening.enabled)
+            Task { await reminders.start(requestEveningPermission: evening.enabled) }
             await refresh()
             var lastRefresh = Date()
             while !Task.isCancelled {
@@ -125,7 +165,7 @@ final class AppModel: ObservableObject {
 
         var explanation: String {
             switch self {
-            case .bankedCard: L("储备卡到期（需手动兑换，不会自动回补）")
+            case .bankedCard: L("储备卡兑换截止")
             case .temporaryReset: L("临时重置目标")
             case .weeklyReset: L("正常订阅重置")
             }
@@ -272,7 +312,7 @@ final class AppModel: ObservableObject {
             } else { lines.append(L("近期实测为零：需启动任务，不能计算有限的加速倍数。")) }
         } else { lines.append(L("— 表示缺少有效速度样本、读数过期或目标已到；不估算倍速。")) }
         if hasTemporaryTarget { lines.append(L("有临时重置公告；到账时间以账户实际回补为准。")) }
-        if usableBankedCount > 0 { lines.append(L("另有 {{0}} 张储备卡，需手动兑换；不计入本轮预计余量。下拉查看到期与衔接安排。", String(describing: usableBankedCount))) }
+        if usableBankedCount > 0 { lines.append(L("另有 {{0}} 张储备卡；不计入本轮预计余量。下拉查看到期与衔接安排。", String(describing: usableBankedCount))) }
         return lines.joined(separator: "\n")
     }
     private func remainingDuration(until deadline: Date) -> String {
@@ -326,30 +366,50 @@ final class AppModel: ObservableObject {
     func refresh() async {
         guard !refreshing else { return }
         refreshing = true
-        defer { refreshing = false; now = Date() }
+        defer {
+            refreshing = false
+            now = Date()
+            if redemptionReadbackPending {
+                redemptionReadbackPending = false
+                Task { await refresh() }
+            }
+        }
         async let tokenRefresh: Void = refreshTokens()
         async let radarRefresh: Void = refreshRadarIfNeeded()
         async let claudeRefresh: Void = refreshClaude()
         async let antigravityRefresh: Void = refreshAntigravity()
         var failureStage = L("额度读取失败")
         do {
-            let live = try await Task.detached { try CodexAppServerClient().fetchSnapshot() }.value
+            let usage = try await Task.detached { try CodexAppServerClient().fetchAccountUsage() }.value
+            let live = usage.snapshot
             // Publish only a successfully fetched account. Old account history never mixes in.
-            if snapshot?.accountKey != live.accountKey { bankedResets = nil; bankedError = nil }
+            if snapshot?.accountKey != live.accountKey || redemptionScope != usage.redemptionScope {
+                bankedResets = nil
+                bankedError = nil
+                autoRedeemStatusKey = nil
+                autoRedeemer.update(scope: nil, snapshot: nil)
+            }
+            redemptionScope = usage.redemptionScope
             snapshot = live
             if !live.windows.contains(where: { $0.id == selectedWindowID }) {
                 selectedWindowID = live.windows.first(where: { $0.bucketID == "codex" && $0.durationMinutes == 10080 })?.id
                     ?? live.windows.first(where: { $0.bucketID == "codex" })?.id
                     ?? live.windows.first?.id
             }
+            if let banked = usage.banked {
+                bankedResets = banked
+                bankedError = nil
+            } else {
+                do { bankedResets = try await BankedResetReader().read(accountKey: live.accountKey); bankedError = nil }
+                catch { bankedError = L("储备重置卡读取失败：{{0}}", String(describing: error.localizedDescription)) }
+            }
+            scheduleAutoRedeem()
             failureStage = L("额度已读取，但历史保存失败")
             // JSON 读写在后台执行；复用成功落盘的结果，避免再次读取整个文件。
             history = try await Task.detached {
                 try QuotaHistoryStore().append(live).filter { $0.accountKey == live.accountKey }
             }.value
             error = nil
-            do { bankedResets = try await BankedResetReader().read(accountKey: live.accountKey); bankedError = nil }
-            catch { bankedError = L("储备重置卡读取失败：{{0}}", String(describing: error.localizedDescription)) }
         } catch {
             self.error = "\(failureStage)：\(error.localizedDescription)"
         }

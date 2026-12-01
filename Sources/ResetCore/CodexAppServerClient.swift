@@ -1,4 +1,5 @@
 import CryptoKit
+import CoreFoundation
 import Darwin
 import Foundation
 
@@ -26,6 +27,14 @@ public enum CodexAppServerError: Error, LocalizedError {
         case let .invalidUsageValue(bucketID): "Codex app-server returned an invalid usage percentage for quota bucket \(bucketID)."
         }
     }
+}
+
+public enum CodexAppServerRedemptionOutcome: String, Equatable, Sendable {
+    case reset
+    case alreadyRedeemed
+    case nothingToReset
+    case noCredit
+    case unavailable
 }
 
 public struct CodexAppServerClient: Sendable {
@@ -58,6 +67,70 @@ public struct CodexAppServerClient: Sendable {
     }
 
     public func fetchSnapshot(sampledAt: Date = .now) throws -> QuotaSnapshot {
+        try fetchAccountUsage(sampledAt: sampledAt).snapshot
+    }
+
+    public func fetchAccountUsage(sampledAt: Date = .now) throws -> (
+        snapshot: QuotaSnapshot,
+        banked: BankedResetSnapshot?,
+        redemptionScope: String?
+    ) {
+        try withAppServer { request in
+            let account = try request("account/read", [:])
+            let identity = accountIdentity(account)
+            guard let accountKey = identity.key else { throw CodexAppServerError.missingAccountIdentity }
+            let rates = try request("account/rateLimits/read", [:])
+            let response = try JSONDecoder().decode(
+                RateLimitsResponse.self,
+                from: JSONSerialization.data(withJSONObject: rates)
+            )
+            let windows = try response.makeWindows()
+            guard !windows.isEmpty else { throw CodexAppServerError.noQuotaWindows }
+            let banked = resetCreditSnapshot(in: rates, accountKey: accountKey, sampledAt: sampledAt)
+            let scope = redemptionScope(in: rates)
+            return (
+                QuotaSnapshot(sampledAt: sampledAt, accountKey: accountKey, plan: identity.plan, windows: windows),
+                banked,
+                scope
+            )
+        }
+    }
+
+    public func redeemExpiringCard(
+        accountKey: String,
+        scope: String,
+        card: BankedResetCard
+    ) throws -> CodexAppServerRedemptionOutcome {
+        try withAppServer { request in
+            let account = try request("account/read", [:])
+            let identity = accountIdentity(account)
+            guard let currentAccountKey = identity.key,
+                  currentAccountKey == accountKey else { return .unavailable }
+
+            let rates = try request("account/rateLimits/read", [:])
+            guard redemptionScope(in: rates) == scope,
+                  let creditID = freshEligibleCreditID(in: rates, card: card, now: .now) else {
+                return .unavailable
+            }
+
+            let idempotencyKey = Self.idempotencyKey(accountKey: accountKey, scope: scope, cardID: card.id)
+            try Task.checkCancellation()
+            let result = try request("account/rateLimitResetCredit/consume", [
+                "creditId": creditID,
+                "idempotencyKey": idempotencyKey,
+            ])
+            guard let outcome = result["outcome"] as? String,
+                  let parsed = CodexAppServerRedemptionOutcome(rawValue: outcome),
+                  parsed != .unavailable else {
+                throw CodexAppServerError.malformedResponse("invalid account/rateLimitResetCredit/consume outcome")
+            }
+            return parsed
+        }
+    }
+
+    private func withAppServer<T>(
+        _ operation: (_ request: (String, [String: Any]) throws -> [String: Any]) throws -> T
+    ) throws -> T {
         guard FileManager.default.isExecutableFile(atPath: executableURL.path) else {
             throw CodexAppServerError.executableNotFound(executableURL)
         }
@@ -91,7 +164,7 @@ public struct CodexAppServerClient: Sendable {
         }
 
         var requestID = 0
-        func request(_ method: String, params: [String: Any] = [:]) throws -> [String: Any] {
+        let request: (String, [String: Any]) throws -> [String: Any] = { method, params in
             requestID += 1
             let id = requestID
             let deadline = Date().addingTimeInterval(timeout)
@@ -117,20 +190,92 @@ public struct CodexAppServerClient: Sendable {
             }
         }
 
-        _ = try request("initialize", params: ["clientInfo": ["name": "CodexReset", "version": "1.0"]])
+        _ = try request("initialize", ["clientInfo": ["name": "CodexReset", "version": "1.0"]])
         var initialized = try JSONSerialization.data(withJSONObject: ["method": "initialized", "params": [String: Any]()])
         initialized.append(0x0A)
         do { try input.fileHandleForWriting.write(contentsOf: initialized) }
         catch { throw CodexAppServerError.io(error.localizedDescription) }
 
-        let account = try request("account/read")
-        let identity = accountIdentity(account)
-        guard let accountKey = identity.key else { throw CodexAppServerError.missingAccountIdentity }
-        let rates = try request("account/rateLimits/read")
-        let response = try JSONDecoder().decode(RateLimitsResponse.self, from: JSONSerialization.data(withJSONObject: rates))
-        let windows = try response.makeWindows()
-        guard !windows.isEmpty else { throw CodexAppServerError.noQuotaWindows }
-        return QuotaSnapshot(sampledAt: sampledAt, accountKey: accountKey, plan: identity.plan, windows: windows)
+        return try operation(request)
+    }
+}
+
+private func resetCreditSnapshot(
+    in rates: [String: Any],
+    accountKey: String,
+    sampledAt: Date
+) -> BankedResetSnapshot? {
+    guard let summary = rates["rateLimitResetCredits"] as? [String: Any] else { return nil }
+    guard let rawCredits = summary["credits"], !(rawCredits is NSNull) else { return nil }
+    guard let credits = rawCredits as? [[String: Any]],
+          let availableCount = integerTimestamp(summary["availableCount"]),
+          availableCount >= 0,
+          availableCount == credits.count else { return nil }
+
+    let cards = credits.compactMap { credit -> BankedResetCard? in
+        guard (credit["status"] as? String) == "available",
+              (credit["resetType"] as? String) == "codexRateLimits" else { return nil }
+        guard let id = credit["id"] as? String, !id.isEmpty,
+              let grantedAt = integerTimestamp(credit["grantedAt"]) else { return nil }
+        guard let expiresAt = integerTimestamp(credit["expiresAt"]), expiresAt > grantedAt else { return nil }
+        let expiry = Date(timeIntervalSince1970: TimeInterval(expiresAt))
+        guard expiry > sampledAt else { return nil }
+        return BankedResetCard(
+            id: digest(id),
+            grantedAt: Date(timeIntervalSince1970: TimeInterval(grantedAt)),
+            expiresAt: expiry
+        )
+    }
+    return BankedResetSnapshot(sampledAt: sampledAt, accountKey: accountKey, cards: cards.sorted { $0.expiresAt < $1.expiresAt })
+}
+
+private func freshEligibleCreditID(in rates: [String: Any], card: BankedResetCard, now: Date) -> String? {
+    guard let summary = rates["rateLimitResetCredits"] as? [String: Any],
+          let credits = summary["credits"] as? [[String: Any]],
+          let availableCount = integerTimestamp(summary["availableCount"]),
+          availableCount > 0,
+          availableCount >= credits.count else { return nil }
+    for credit in credits {
+        guard let id = credit["id"] as? String,
+              digest(id) == card.id,
+              (credit["resetType"] as? String) == "codexRateLimits",
+              (credit["status"] as? String) == "available",
+              let expiry = integerTimestamp(credit["expiresAt"]) else { continue }
+        let expiryDate = Date(timeIntervalSince1970: TimeInterval(expiry))
+        guard abs(expiryDate.timeIntervalSince(card.expiresAt)) < 1,
+              expiryDate.timeIntervalSince(now) > 0,
+              expiryDate.timeIntervalSince(now) <= 600 else { return nil }
+        return id
+    }
+    return nil
+}
+
+private func redemptionScope(in rates: [String: Any]) -> String? {
+    guard let accountID = rates["accountId"] as? String,
+          !accountID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+    return digest(accountID)
+}
+
+private func integerTimestamp(_ value: Any?) -> Int64? {
+    guard let number = value as? NSNumber,
+          CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+    let double = number.doubleValue
+    guard double.isFinite, double.rounded(.towardZero) == double,
+          double >= Double(Int64.min), double <= Double(Int64.max) else { return nil }
+    return number.int64Value
+}
+
+private func digest(_ value: String) -> String {
+    SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
+}
+
+private extension CodexAppServerClient {
+    static func idempotencyKey(accountKey: String, scope: String, cardID: String) -> String {
+        var bytes = Array(SHA256.hash(data: Data("codex-reset-consume-v1:\(accountKey):\(scope):\(cardID)".utf8)).prefix(16))
+        bytes[6] = (bytes[6] & 0x0F) | 0x50
+        bytes[8] = (bytes[8] & 0x3F) | 0x80
+        let hex = bytes.map { String(format: "%02x", $0) }.joined()
+        return "\(hex.prefix(8))-\(hex.dropFirst(8).prefix(4))-\(hex.dropFirst(12).prefix(4))-\(hex.dropFirst(16).prefix(4))-\(hex.dropFirst(20))"
     }
 }
 

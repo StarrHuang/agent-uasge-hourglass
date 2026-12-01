@@ -11,7 +11,7 @@
 ## 安装到 macOS 14 或更高版本
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.23.1/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.24.0/scripts/install.sh | bash
 ```
 
 升级前先退出旧版。脚本校验下载文件后，把通用版应用装进个人“应用程序”文件夹。当前安装包使用临时签名，尚未经 Apple 公证。
@@ -38,7 +38,7 @@ brew update && brew upgrade --cask StarrHuang/agent-uasge-hourglass/agent-uasge-
 
 - 对照三个订阅的余量和重置倒计时，点选服务即可查看已记录的额度消耗曲线。
 - 按过去七天当地每个小时的实测消耗预测重置时余量，将休息和忙碌时段分别计入。历史覆盖不足时显示“未知”。
-- 可选在当地时间 22:00 收到额度晚报。Codex 重置雷达会标记已给出时间的 Tibo 临时重置和即将到期的储备卡。储备卡需要手动兑换。
+- 可选在当地时间 22:00 收到额度晚报。Codex 重置雷达会标记已给出时间的 Tibo 临时重置和即将到期的储备卡。自动兑换为可选功能，默认关闭，可在储备卡面板中启用；支持已登录的 Codex CLI。应用需保持运行且 Mac 保持唤醒，并且仅在卡片有效期最后 10 分钟内尝试符合服务端条件的卡片，兑换也可能被服务端拒绝。
 - 个人额度历史保存在本机。应用向 codex-reset.com 查询公开重置信号，向 GitHub 查询新版本。
 
 ## 连接订阅

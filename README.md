@@ -11,7 +11,7 @@ See how much Codex, Claude Code and Antigravity quota you have left, and which w
 ## Install on macOS 14 or later
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.23.1/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/v0.24.0/scripts/install.sh | bash
 ```
 
 Quit any older version before upgrading. The installer checks the download and installs the universal app in your Applications folder. The release is ad-hoc signed. Apple has not notarized it.
@@ -38,7 +38,7 @@ brew update && brew upgrade --cask StarrHuang/agent-uasge-hourglass/agent-uasge-
 
 - Compare the remaining balance and reset countdown across subscriptions. Select a provider to see its recorded quota curve.
 - The forecast uses your last seven days of observed activity by local hour. Quiet hours count differently from busy ones. Gaps in history can leave the forecast unknown.
-- Get an optional 22:00 local quota report. The Codex reset radar also flags a timed Tibo announcement or an expiring banked reset card. Cards require manual redemption.
+- Get an optional 22:00 local quota report. The Codex reset radar also flags a timed Tibo announcement or an expiring banked reset card. Automatic redemption is optional and off by default; enable it in the card panel. It works with the signed-in Codex CLI while the app is running and the Mac is awake, and only attempts eligible cards in their final 10 minutes. The server may reject redemption.
 - Your quota history stays on this Mac. The app contacts codex-reset.com for public signals and GitHub for release checks.
 
 ## Connect a subscription

@@ -56,6 +56,33 @@ struct BankedResetPanel: View {
                 Text(L(error)).font(.system(size: 12)).foregroundStyle(.orange).textSelection(.enabled)
             }
 
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle(L("到期前自动兑换"), isOn: Binding(
+                    get: { model.autoRedeemEnabled },
+                    set: { model.setAutoRedeemEnabled($0) }
+                ))
+                .disabled(!model.canConfigureAutoRedeem)
+
+                Text(L("仅此 Mac 的当前账户。请保持应用运行和 Mac 唤醒；到期前最后 10 分钟内，Codex 确认可用后才会兑换。兑换结果以账户读数为准，不能保证成功。"))
+                    .font(.system(size: 12)).foregroundStyle(ink.secondary).fixedSize(horizontal: false, vertical: true)
+
+                if !model.canConfigureAutoRedeem {
+                    Text(L("登录 Codex CLI 并读取到账户后，才能启用自动兑换。"))
+                        .font(.system(size: 12)).foregroundStyle(ink.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+
+                if model.autoRedeemEnabled, fresh, let expiry = projected.entries.first?.card.expiresAt,
+                   expiry.addingTimeInterval(-600) > model.now {
+                    Text(L("下次自动兑换检查：{{0}}", L(ResetTimeDisplay.local(expiry.addingTimeInterval(-600)))))
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(ink.secondary)
+                }
+
+                if let status = model.autoRedeemStatus {
+                    Text(status).font(.system(size: 12, weight: .medium)).foregroundStyle(ink.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
             if let stored = model.bankedResets, stored.accountKey == model.snapshot?.accountKey {
                 if !fresh {
                     Text(L("重置卡或账户读数过期；刷新后再计算使用安排。"))
@@ -79,7 +106,7 @@ struct BankedResetPanel: View {
                                 if index < projected.entries.count - 1 { Divider().overlay(.white.opacity(0.05)) }
                             }
 
-                            Text(L("设备本地时间 · 到期是兑换截止，兑换后的额度有自己的周期。预测只看主额度并假定速度不变、按到期顺序手动用卡；兑换可能改变正常重置时间，刷新后以服务端为准。"))
+                            Text(L("设备本地时间 · 到期是兑换截止，兑换后的额度有自己的周期。预测只看主额度并假定速度不变、按到期顺序使用卡片；兑换可能改变正常重置时间，刷新后以服务端为准。"))
                                 .font(.system(size: 12)).foregroundStyle(ink.secondary).fixedSize(horizontal: false, vertical: true)
                             Text(L("账户接口更新 ") + L(ResetTimeDisplay.local(stored.sampledAt)))
                                 .font(.system(size: 12)).foregroundStyle(ink.secondary)
@@ -122,7 +149,7 @@ struct BankedResetPanel: View {
                      : L("上次记录最早 {{0}} 到期", String(describing: L(ResetTimeDisplay.local(first.card.expiresAt)))))
                     .font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(ink.secondary)
             }
-            Text(L("需手动兑换；不会自动回补，也不会把卡额度叠加到当前余量。"))
+            Text(L("兑换会将符合条件的额度恢复至 100%。"))
                 .font(.system(size: 12)).foregroundStyle(ink.secondary).fixedSize(horizontal: false, vertical: true)
 
             if fresh {
