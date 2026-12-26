@@ -7,7 +7,7 @@ The app requires macOS 14 or later. `AgentUasgeHourglass-macOS-universal.zip` co
 Run the installer from Terminal. It downloads the public release and verifies its checksum without requiring a GitHub sign-in.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v2/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v3/scripts/install.sh | bash
 ```
 
 For an existing clone, update the checkout and rerun the installer:
@@ -60,7 +60,7 @@ The release archive and checksum are written under `dist/`. Published release ar
 在终端运行下列命令。安装器会下载公开发布包并校验，无需登录 GitHub。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v2/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v3/scripts/install.sh | bash
 ```
 
 已有克隆仓库时，更新代码后重新运行安装器：
@@ -113,7 +113,7 @@ macOS 14 以降が必要です。`AgentUasgeHourglass-macOS-universal.zip` は A
 ターミナルでインストーラを実行します。公開リリースを取得してチェックサムを検証します。GitHub へのログインは不要です。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v2/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v3/scripts/install.sh | bash
 ```
 
 既存のクローンでは、チェックアウトを更新してインストーラーを再実行します。
@@ -166,7 +166,7 @@ macOS 14 이상이 필요합니다. `AgentUasgeHourglass-macOS-universal.zip`은
 터미널에서 설치 스크립트를 실행하세요. GitHub 로그인 없이 공개 릴리스를 내려받고 체크섬을 검증합니다.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v2/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v3/scripts/install.sh | bash
 ```
 
 기존 저장소에서는 코드를 업데이트한 후 설치 프로그램을 다시 실행하세요.

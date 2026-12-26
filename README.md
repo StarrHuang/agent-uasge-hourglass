@@ -11,7 +11,7 @@ See how much Codex, Claude Code and Antigravity quota you have left, and which w
 ## Install on macOS 14 or later
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v2/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/StarrHuang/agent-uasge-hourglass/installer-v3/scripts/install.sh | bash
 ```
 
 The installer verifies the download, quits the running copy, and replaces it in place. A first install goes in your Applications folder. The release is ad-hoc signed and has not been notarized by Apple.

@@ -44,7 +44,10 @@ default_install() {
   HOME="$fixture_home" CODEXRESET_INSTALL_DIR='' "$work/install.sh" --archive "$archive" --no-launch
 }
 ditto "$source_app" "$system_apps/Renamed build.app"
+# A system reader can still hold the previous executable without running it.
+exec 8<"$system_apps/Renamed build.app/Contents/MacOS/CodexReset"
 default_install
+exec 8<&-
 [ -d "$system_apps/Agent uasge Hourglass.app" ] && [ ! -e "$system_apps/Renamed build.app" ]
 [ ! -e "$user_apps/Agent uasge Hourglass.app" ]
 ditto "$source_app" "$user_apps/Codex Reset 2.app"

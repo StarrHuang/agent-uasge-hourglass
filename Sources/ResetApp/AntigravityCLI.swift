@@ -27,8 +27,17 @@ enum AntigravityCLI {
 
     static func run(_ arguments: [String], timeout: Duration = .seconds(20)) throws -> Data {
         let process = Process()
-        process.executableURL = try executable()
-        process.arguments = arguments
+        let verified = try executable()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/sandbox-exec")
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        // agy initializes workspace discovery even for "usage". It can block on a
+        // Documents privacy prompt when launched from a menu extra. Deny these
+        // folders to the child process, without changing any system permissions.
+        let rules = #"(version 1)(allow default)(deny file-read* file-write* (subpath (param "DOC")) (subpath (param "DSK")) (subpath (param "DL")))"#
+        process.arguments = ["-D", "DOC=" + home.appendingPathComponent("Documents").path,
+                             "-D", "DSK=" + home.appendingPathComponent("Desktop").path,
+                             "-D", "DL=" + home.appendingPathComponent("Downloads").path,
+                             "-p", rules, verified.path] + arguments
         process.currentDirectoryURL = URL(fileURLWithPath: "/")
         process.standardInput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice

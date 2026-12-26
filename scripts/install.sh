@@ -192,7 +192,8 @@ for i in "${!originals[@]}"; do
   if [ "${candidate%/*}" != "$install_root" ] && [ -z "$secondary_stage" ]; then
     secondary_stage=$(mktemp -d "${candidate%/*}/.agent-hourglass-stage.XXXXXX")
   fi
-  if lsof -t "$candidate/Contents/MacOS/CodexReset" >/dev/null 2>&1; then
+  # tccd can hold a read-only descriptor long after the app has quit.
+  if lsof -a -c CodexReset -d txt -t "$candidate/Contents/MacOS/CodexReset" >/dev/null 2>&1; then
     restart_on_failure=$candidate
   fi
 done
@@ -212,10 +213,10 @@ JXA
   for i in "${!originals[@]}"; do
     candidate=${originals[$i]}
     for ((attempt=0; attempt<25; attempt++)); do
-      lsof -t "$candidate/Contents/MacOS/CodexReset" >/dev/null 2>&1 || break
+      lsof -a -c CodexReset -d txt -t "$candidate/Contents/MacOS/CodexReset" >/dev/null 2>&1 || break
       sleep 0.2
     done
-    lsof -t "$candidate/Contents/MacOS/CodexReset" >/dev/null 2>&1 && fail running
+    lsof -a -c CodexReset -d txt -t "$candidate/Contents/MacOS/CodexReset" >/dev/null 2>&1 && fail running
   done
 fi
 for i in "${!originals[@]}"; do
