@@ -19,7 +19,10 @@ final class ResetNotificationController: NSObject, ObservableObject, UNUserNotif
     @Published var antigravityNotificationsEnabled: Bool {
         didSet {
             defaults.set(antigravityNotificationsEnabled, forKey: "antigravityNotificationsEnabled")
-            if !antigravityNotificationsEnabled { clearAntigravityAlert() }
+            if !antigravityNotificationsEnabled {
+                clearAntigravityAlert()
+                center.removeDeliveredNotifications(withIdentifiers: [Self.geminiID])
+            }
         }
     }
     var openDashboard: (() -> Void)?
@@ -33,6 +36,7 @@ final class ResetNotificationController: NSObject, ObservableObject, UNUserNotif
     private var center: UNUserNotificationCenter { .current() }
     private static let category = "CODEX_RESET_REMINDER"
     private static let antigravityID = "antigravity-quota"
+    private static let geminiID = "gemini-surplus"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -50,7 +54,7 @@ final class ResetNotificationController: NSObject, ObservableObject, UNUserNotif
         started = true
         center.delegate = self
         registerCategories()
-        if enabled || requestEveningPermission { await enableSystemNotifications() }
+        if enabled || antigravityNotificationsEnabled || requestEveningPermission { await enableSystemNotifications() }
         else { await updatePermission() }
     }
 
@@ -180,6 +184,47 @@ final class ResetNotificationController: NSObject, ObservableObject, UNUserNotif
         openDashboard?()
     }
 
+    func reconcileGemini(_ opportunity: GeminiOpportunity?) async {
+        guard antigravityNotificationsEnabled, let opportunity else {
+            center.removeDeliveredNotifications(withIdentifiers: [Self.geminiID])
+            return
+        }
+        let key = "geminiSurplusDeadline." + opportunity.window
+        let deadline = opportunity.deadline.timeIntervalSince1970
+        guard abs(defaults.double(forKey: key) - deadline) > 60 else { return }
+        let permission = await center.notificationSettings().authorizationStatus
+        guard antigravityNotificationsEnabled, permission == .authorized || permission == .provisional else {
+            if antigravityNotificationsEnabled { antigravityNotificationError = true }
+            return
+        }
+        let content = UNMutableNotificationContent()
+        content.title = opportunity.summary
+        content.body = opportunity.detail
+        content.threadIdentifier = Self.geminiID
+        do {
+            try await center.add(UNNotificationRequest(identifier: Self.geminiID, content: content, trigger: nil))
+            guard antigravityNotificationsEnabled else {
+                center.removeDeliveredNotifications(withIdentifiers: [Self.geminiID])
+                return
+            }
+            defaults.set(deadline, forKey: key)
+            antigravityNotificationError = false
+        } catch { antigravityNotificationError = true }
+    }
+
+    func notifyRedemption(_ receipt: BankedRedemptionReceipt) async {
+        guard enabled, receipt.applied else { return }
+        let permission = await center.notificationSettings().authorizationStatus
+        guard enabled, permission == .authorized || permission == .provisional else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Codex · " + L(receipt.messageKey(at: .now))
+        content.body = L("已收到服务端确认，正在刷新额度和下次重置时间。")
+        content.threadIdentifier = "banked-redemption"
+        do {
+            try await center.add(UNNotificationRequest(identifier: "banked-redemption", content: content, trigger: nil))
+        } catch { self.error = L("兑换结果通知发送失败。") }
+    }
+
     var openSubscriptions: (() -> Void)?
     var openAntigravity: (() -> Void)?
 
@@ -291,7 +336,11 @@ final class ResetNotificationController: NSObject, ObservableObject, UNUserNotif
                 self.openSubscriptions?()
                 return
             }
-            if identifier == Self.antigravityID {
+            if identifier == "banked-redemption" {
+                self.openDashboard?()
+                return
+            }
+            if identifier == Self.antigravityID || identifier == Self.geminiID {
                 self.openAntigravity?()
                 return
             }

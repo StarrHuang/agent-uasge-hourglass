@@ -27,7 +27,7 @@ To install a release archive you downloaded manually, keep `SHA256SUMS` beside t
 
 Other options: `--destination DIRECTORY` chooses the install folder; `--no-launch` installs without opening the app.
 
-Codex features require Codex CLI installed and signed in. Antigravity readings require the Antigravity desktop app to be open and signed in. Claude Code support is optional and can be connected from the app's subscription page.
+Codex requires a signed-in Codex CLI. For Antigravity, install and sign in to the official CLI. Verify `agy usage --json` and leave `agy` in `~/.local/bin`, `/opt/homebrew/bin` or `/usr/local/bin`. An older signed-in desktop client may also work when the CLI is absent. Connect Claude Code from Providers if needed.
 
 ## Build from source
 
@@ -80,7 +80,7 @@ git pull --ff-only
 
 其他选项：`--destination DIRECTORY` 指定安装目录；`--no-launch` 安装后不自动打开应用。
 
-Codex 功能需要安装并登录 Codex CLI。Antigravity 读数要求 Antigravity 桌面应用已打开并登录。Claude Code 为可选功能，可在应用的订阅页面连接。
+Codex 功能需要登录 Codex CLI。Antigravity 请安装并登录官方 CLI，用 `agy usage --json` 验证额度，确保 `agy` 位于 `~/.local/bin`、`/opt/homebrew/bin` 或 `/usr/local/bin`。未安装 CLI 时仍兼容部分已登录的旧版桌面端。Claude Code 可按需在「提供方」中连接。
 
 ## 从源码构建
 
@@ -133,7 +133,7 @@ git pull --ff-only
 
 その他のオプション：`--destination DIRECTORY` はインストール先を指定し、`--no-launch` はインストール後にアプリを起動しません。
 
-Codex 機能には Codex CLI のインストールとサインインが必要です。Antigravity の読み取りにはデスクトップアプリを起動してサインインしてください。Claude Code は任意機能で、アプリのサブスクリプション画面から接続できます。
+Codex CLI にログインしてください。Antigravity は公式 CLI にログインし、`agy usage --json` で動作を確認します。`agy` の場所は `~/.local/bin`、`/opt/homebrew/bin`、`/usr/local/bin` のいずれかです。CLI がない場合は一部の旧デスクトップ版にも対応します。Claude Code はプロバイダー画面から接続できます。
 
 ## ソースからビルド
 
@@ -186,7 +186,7 @@ git pull --ff-only
 
 추가 옵션: `--destination DIRECTORY`는 설치 폴더를 지정하고, `--no-launch`는 설치 후 앱을 열지 않습니다.
 
-Codex 기능에는 Codex CLI 설치와 로그인이 필요합니다. Antigravity 수치를 읽으려면 데스크톱 앱을 열고 로그인해야 합니다. Claude Code는 선택 기능이며 앱 구독 화면에서 연결할 수 있습니다.
+Codex CLI에 로그인하세요. Antigravity는 공식 CLI에 로그인하고 `agy usage --json`으로 한도를 확인하세요. `agy`는 `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` 중 한 곳에 있어야 합니다. CLI가 없으면 일부 이전 데스크톱 버전을 지원합니다. Claude Code는 제공업체 화면에서 연결할 수 있습니다.
 
 ## 소스에서 빌드
 

@@ -175,6 +175,7 @@ enum Launch {
                 let stateIndex = args.firstIndex(of: "--proof-state")
                 let state = stateIndex.flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } ?? "normal"
                 let model = try PresentationProof.model(state: state)
+                if args.contains("--antigravity") { model.page = "antigravity" }
                 if args.contains("--radar") { model.page = "radar" }
                 if args.contains("--tokens") { model.page = "tokens" }
                 if args.contains("--notifications") { model.page = "notifications" }
@@ -279,6 +280,7 @@ enum Launch {
                     await model.refreshTokens()
                     model.page = "tokens"
                 } else { await model.refresh() }
+                if args.contains("--antigravity") { model.page = "antigravity" }
                 if args.contains("--radar") { model.page = "radar" }
                 try render(model: model, destination: args[index + 1], popover: args.contains("--popover"), narrow: args.contains("--narrow"))
                 print("Rendered native view: \(args[index + 1])")

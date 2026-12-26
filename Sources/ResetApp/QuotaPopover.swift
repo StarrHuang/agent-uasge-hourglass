@@ -37,6 +37,30 @@ struct QuotaPopover: View {
                 VStack(alignment: .leading, spacing: 12) {
                     globalEventBanner
                     providerOverview
+                    if let card = model.imminentCard {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label(L("储备卡还有 {{0}} 到期", L(ResetTimeDisplay.remaining(until: card.expiresAt, now: model.now))),
+                                  systemImage: "rectangle.stack.badge.clock")
+                                .font(.callout.weight(.medium)).foregroundStyle(.orange)
+                            Text(model.autoRedeemEnabled
+                                 ? L("已开启临期自动兑换 · {{0}} 开始检查", SubscriptionReport.localStamp(card.expiresAt.addingTimeInterval(-600)))
+                                 : L("自动兑换已关闭，可在下方 Codex 深度分析中开启。"))
+                            if let result = model.autoRedeemStatus { Text(result) }
+                        }.font(.caption).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let opportunity = model.geminiOpportunity {
+                        Button {
+                            model.page = "antigravity"
+                            openDashboard()
+                        } label: {
+                            HStack {
+                                Label(opportunity.summary, systemImage: "clock.badge.checkmark")
+                                Spacer()
+                                Text(L("安排任务")).foregroundStyle(blue)
+                                Image(systemName: "chevron.right")
+                            }.font(.caption.weight(.medium)).padding(10).popoverCard(blue)
+                        }.buttonStyle(.plain)
+                    }
                     if !model.hasAnyCurrentProviderReading { quickConnection }
                     if model.mainWindow != nil || model.hasAnyCurrentProviderReading || !model.providerHistorySeries.isEmpty {
                         providerHistoryChart
@@ -107,6 +131,12 @@ struct QuotaPopover: View {
                 ForEach(providerOrder, id: \.self) { provider in
                     providerCard(provider)
                 }
+            }
+            if historyProvider == "Antigravity" {
+                Button(L("查看模型组与空闲会话")) {
+                    model.page = "antigravity"
+                    openDashboard()
+                }.buttonStyle(.plain).foregroundStyle(blue).font(.callout)
             }
             if let row = model.providerSummaryRows[historyProvider] {
                 VStack(alignment: .leading, spacing: 4) {
@@ -273,7 +303,7 @@ struct QuotaPopover: View {
             } button: {
                 Text(model.refreshing ? L("读取中…") : L("刷新"))
             }
-            quickConnectionRow("Antigravity", detail: L("打开 Antigravity 桌面应用并登录，然后刷新。")) {
+            quickConnectionRow("Antigravity", detail: L("请登录 Antigravity CLI 并刷新。")) {
                 Task { await model.refreshAntigravity() }
             } button: {
                 Text(model.antigravityLoading ? L("读取中…") : L("刷新"))

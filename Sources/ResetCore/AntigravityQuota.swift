@@ -39,34 +39,53 @@ public struct AntigravityQuotaSnapshot: Sendable {
 
     public init(data: Data, sampledAt: Date = .now) throws {
         struct Bucket: Decodable {
-            let bucketId: String
-            let displayName: String
+            let bucketId: String?
+            let id: String?
+            let displayName: String?
+            let name: String?
             let window: String?
             let remainingFraction: Double?
             let resetTime: String?
             let disabled: Bool?
         }
         struct Group: Decodable {
-            let displayName: String
+            let displayName: String?
+            let name: String?
             let buckets: [Bucket]
         }
         struct Summary: Decodable { let groups: [Group] }
-        struct Envelope: Decodable { let response: Summary }
-        let summary = try JSONDecoder().decode(Envelope.self, from: data).response
+        struct Desktop: Decodable { let response: Summary }
+        struct Command: Decodable { let name: String; let data: Summary }
+        struct Envelope: Decodable { let status: String?; let command: Command? }
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let envelope = try decoder.decode(Envelope.self, from: data)
+        let summary: Summary
+        if let command = envelope.command {
+            guard command.name == "usage", envelope.status == "SUCCESS" else { throw AntigravityQuotaError.noWindows }
+            summary = command.data
+        } else {
+            summary = try decoder.decode(Desktop.self, from: data).response
+        }
         let dates = ISO8601DateFormatter()
         dates.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let wholeSeconds = ISO8601DateFormatter()
         var ids = Set<String>()
         let quotas = summary.groups.flatMap { group in
             group.buckets.compactMap { bucket -> AntigravityQuota? in
-                guard !bucket.bucketId.isEmpty, ids.insert(bucket.bucketId).inserted else { return nil }
+                guard let id = bucket.bucketId ?? bucket.id, !id.isEmpty,
+                      let groupName = group.displayName ?? group.name, !groupName.isEmpty,
+                      ids.insert(id).inserted else { return nil }
                 let disabled = bucket.disabled == true
                 let percent = bucket.remainingFraction.flatMap { value in
                     (0...1).contains(value) && !disabled ? value * 100 : nil
                 }
-                return AntigravityQuota(id: bucket.bucketId, group: group.displayName, label: bucket.displayName,
-                    window: bucket.window, remainingPercent: percent,
-                    resetsAt: bucket.resetTime.flatMap { dates.date(from: $0) ?? wholeSeconds.date(from: $0) },
+                let reset = bucket.resetTime.flatMap { dates.date(from: $0) ?? wholeSeconds.date(from: $0) }
+                // At full quota agy can report "now + 5h" on every poll. This is not a fixed deadline.
+                let floating = envelope.command != nil && bucket.window == "5h" && percent == 100
+                    && reset.map { abs($0.timeIntervalSince(sampledAt) - 18_000) < 60 } == true
+                return AntigravityQuota(id: id, group: groupName, label: bucket.displayName ?? bucket.name ?? id,
+                    window: bucket.window, remainingPercent: percent, resetsAt: floating ? nil : reset,
                     disabled: disabled)
             }
         }

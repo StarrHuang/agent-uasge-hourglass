@@ -5,7 +5,7 @@ import ResetCore
 @MainActor
 enum PresentationProof {
     static func model(state: String) throws -> AppModel {
-        guard ["normal", "balanced", "fast", "temporary", "untimed", "banked", "stale", "waiting",
+        guard ["normal", "gemini", "balanced", "fast", "temporary", "untimed", "banked", "stale", "waiting",
                "fallback", "fallback-unknown", "fallback-low", "fallback-short", "fallback-stale"].contains(state) else {
             throw NSError(domain: "PresentationProof", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "Unknown presentation proof state: " + state])
@@ -102,14 +102,19 @@ enum PresentationProof {
         let claudeFiveHour = makeSeries(provider: "Claude", account: "claude-profile:preview", window: "claude-5h",
                                         label: L("5 小时额度"), startingRemaining: 88, currentRemaining: 72,
                                         resetAt: claudeFiveHourReset)
-        let antigravityWeeklyReset = now.addingTimeInterval(56 * 3600)
+        let gemini = state == "gemini"
+        let weeklyRemaining = gemini ? 87.0 : 46.0
+        let shortRemaining = gemini ? 95.0 : 18.0
+        let shortID = gemini ? "gemini-5h" : "claude-gpt-5h"
+        let shortGroup = gemini ? "Gemini" : "Claude/GPT"
+        let antigravityWeeklyReset = now.addingTimeInterval((gemini ? 40 : 56) * 3600)
         let antigravityFiveHourReset = now.addingTimeInterval(2.5 * 3600)
         let antigravityWeekly = makeSeries(provider: "Antigravity", account: "antigravity:preview", window: "gemini-weekly",
-                                           label: "Gemini · \(L("每周额度"))", startingRemaining: 68, currentRemaining: 46,
+                                           label: "Gemini · \(L("每周额度"))", startingRemaining: gemini ? 97 : 68, currentRemaining: weeklyRemaining,
                                            resetAt: antigravityWeeklyReset)
-        let antigravityFiveHour = makeSeries(provider: "Antigravity", account: "antigravity:preview", window: "claude-gpt-5h",
-                                             label: "Claude/GPT · \(L("5 小时额度"))", startingRemaining: 66,
-                                             currentRemaining: 18, resetAt: antigravityFiveHourReset)
+        let antigravityFiveHour = makeSeries(provider: "Antigravity", account: "antigravity:preview", window: shortID,
+                                             label: shortGroup + " · " + L("5 小时额度"), startingRemaining: gemini ? 100 : 66,
+                                             currentRemaining: shortRemaining, resetAt: antigravityFiveHourReset)
         let providerSeries = providerOnly
             ? [claudeWeekly, claudeFiveHour, antigravityWeekly, antigravityFiveHour]
             : [codexWeekly, codexFiveHour, claudeWeekly, claudeFiveHour, antigravityWeekly, antigravityFiveHour]
@@ -122,9 +127,9 @@ enum PresentationProof {
         ])
         let antigravitySnapshot = AntigravityQuotaSnapshot(sampledAt: now, quotas: [
             AntigravityQuota(id: "gemini-weekly", group: "Gemini", label: "Weekly Quota",
-                             window: "weekly", remainingPercent: 46, resetsAt: antigravityWeeklyReset),
-            AntigravityQuota(id: "claude-gpt-5h", group: "Claude/GPT", label: "Five Hour Quota",
-                             window: "5h", remainingPercent: 18, resetsAt: antigravityFiveHourReset)
+                             window: "weekly", remainingPercent: weeklyRemaining, resetsAt: antigravityWeeklyReset),
+            AntigravityQuota(id: shortID, group: shortGroup, label: "Five Hour Quota",
+                             window: "5h", remainingPercent: shortRemaining, resetsAt: antigravityFiveHourReset)
         ])
         if state == "fallback-unknown" || state == "fallback-low" || state == "fallback-short" || state == "fallback-stale" {
             let remaining = state == "fallback-low" || state == "fallback-stale" ? 18.0 : 45.0
@@ -150,7 +155,7 @@ enum PresentationProof {
                                           rows: providerRows, series: [series])
         } else {
             model.setPresentationProviders(claude: claudeSnapshot, antigravity: antigravitySnapshot,
-                                          rows: providerRows, series: providerSeries)
+                                          rows: providerRows, series: providerSeries, usesCLI: gemini)
         }
         return model
     }

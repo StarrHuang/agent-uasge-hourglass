@@ -7,7 +7,17 @@ struct AntigravityPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(L("Antigravity 模型组共享额度。降到 20% 或用尽时，通过已授权的 macOS 通知提醒。"))
+            if let opportunity = model.geminiOpportunity {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(opportunity.summary, systemImage: "clock.badge.checkmark")
+                        .font(.headline).foregroundStyle(ink.accent)
+                    Text(opportunity.detail).font(.callout).fixedSize(horizontal: false, vertical: true)
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(14).card()
+            }
+            if model.antigravityUsesCLI || model.antigravityReview.busy || model.antigravityReview.result != nil {
+                AntigravityReviewPanel(model: model, review: model.antigravityReview)
+            }
+            Text(L("同一模型组共用周额度和 5 小时额度。临近重置仍有富余、降到 20% 或用尽时提醒。"))
                 .font(.callout).foregroundStyle(ink.secondary)
             if let snapshot = model.antigravity, model.now.timeIntervalSince(snapshot.sampledAt) <= 600 {
                 ForEach(snapshot.quotas) { quota in
@@ -34,10 +44,13 @@ struct AntigravityPanel: View {
                             } else {
                                 Text(L("重置时间已到，等待新读数。"))
                             }
+                        } else if quota.remainingPercent == 100 {
+                            Text(L("当前满额，使用后再确认重置时间。")).foregroundStyle(ink.secondary)
                         }
                     }.font(.caption).frame(maxWidth: .infinity, alignment: .leading).padding(15).card()
                 }
-                Text(L("更新 {{0}}", L(ResetTimeDisplay.local(snapshot.sampledAt))))
+                Text((model.antigravityUsesCLI ? "Antigravity CLI" : "Antigravity Desktop") + " · " +
+                     L("更新 {{0}}", L(ResetTimeDisplay.local(snapshot.sampledAt))))
                     .font(.caption).foregroundStyle(ink.secondary)
             } else {
                 Text(L(model.antigravityLoading ? "读取中…" : model.antigravityError ?? "尚无读数"))

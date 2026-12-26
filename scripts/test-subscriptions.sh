@@ -17,3 +17,5 @@ swiftc -parse-as-library -I "$bin/Modules" tools/test-evening.swift "$@" "$bin"/
 for language in zh-Hans en ja ko; do
     CODEXRESET_LANGUAGE="$language" "$output/evening"
 done
+swiftc -parse-as-library -I "$bin/Modules" tools/test-gemini.swift "$@" "$bin"/ResetCore.build/*.swift.o -o "$output/gemini"
+"$output/gemini"

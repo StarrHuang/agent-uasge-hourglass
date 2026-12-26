@@ -43,7 +43,9 @@ brew update && brew upgrade --cask StarrHuang/agent-uasge-hourglass/agent-uasge-
 
 ## サブスクリプションを接続
 
-Codex CLI にログインするか、ログイン済みの Antigravity を起動してください。Claude Code はサブスクリプション画面からステータスラインを接続できます。Antigravity はモデルグループの共有枠、ローカルの Codex セッションはモデル・時間帯別のトークン数を表示します。
+Codex CLI にログインすると、モデル・時間帯別のトークン数を確認できます。Claude Code はプロバイダー画面でステータスラインを接続してください。Antigravity は公式 CLI にログインし、`agy usage --json` を確認します。Google の署名を検証してモデルグループごとの週と 5 時間の枠を読み取ります。CLI がない場合は一部の旧デスクトップ版にも対応します。
+
+リセット前に Gemini の枠が余りそうなときは予測残量を、履歴が少ないときは現在の残量を表示します。**Antigravity** で待機中の CLI 会話を選び、確認すると元の会話に一度だけレビューを依頼します。計画モードで追加 AI クレジットを無効にします。画面を開くだけでは送信されません。Codex の会話も転送しません。
 
 ## クレジットと独立性
 

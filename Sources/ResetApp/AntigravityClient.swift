@@ -5,9 +5,26 @@ import Foundation
 import ResetCore
 import Security
 
-/// 只连接已运行的 Antigravity 桌面应用的本机语言服务。
+/// Prefer the signed CLI. Older desktop clients can also provide a local summary.
 struct AntigravityClient {
     enum Failure: Error { case notRunning, processNotFound, tokenNotFound, unavailable }
+
+    static func issue(_ error: Error) -> String {
+        switch error {
+        case Failure.notRunning, Failure.tokenNotFound, Failure.processNotFound:
+            return "请安装并登录 Antigravity CLI，然后运行 agy usage --json 检查额度。"
+        case AntigravityCLI.Failure.invalidSignature:
+            return "无法验证 agy 的 Google 签名，请重新安装官方 CLI。"
+        case AntigravityCLI.Failure.timedOut:
+            return "Antigravity 查询超时，请检查网络后刷新。"
+        case AntigravityCLI.Failure.commandFailed:
+            return "agy 查询失败，请在终端运行 agy usage --json 检查登录和网络。"
+        case is DecodingError, is AntigravityQuotaError, AntigravityCLI.Failure.invalidOutput:
+            return "Antigravity 未返回可识别的额度窗口，请检查 CLI 版本。"
+        default:
+            return "无法读取 Antigravity 额度，请确认应用已登录后重试。"
+        }
+    }
 
     struct Reading: Sendable {
         let session: String
@@ -15,8 +32,21 @@ struct AntigravityClient {
         let snapshot: AntigravityQuotaSnapshot
     }
 
-    /// 限定为应用进程的直接子进程，并通过内核路径确认可执行文件。
     nonisolated static func fetch() async throws -> Reading {
+        do {
+            let data = try AntigravityCLI.run(["usage", "--json"])
+            let snapshot = try AntigravityQuotaSnapshot(data: data)
+            let profile = UserDefaults.standard.string(forKey: "antigravityRhythmProfile") ?? ""
+            let scope = profile.isEmpty ? "session:" + AntigravityCLI.session
+                : "scope:" + SHA256.hash(data: Data(("profile:" + profile).utf8)).map { String(format: "%02x", $0) }.joined()
+            return Reading(session: AntigravityCLI.session, accountScope: scope, snapshot: snapshot)
+        } catch AntigravityCLI.Failure.notInstalled {
+            return try await desktopReading()
+        }
+    }
+
+    /// 限定为应用进程的直接子进程，并通过内核路径确认可执行文件。
+    private nonisolated static func desktopReading() async throws -> Reading {
         let apps = NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.antigravity")
         guard !apps.isEmpty else { throw Failure.notRunning }
         guard apps.count == 1, let app = apps.first, let bundle = app.bundleURL,

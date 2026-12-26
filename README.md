@@ -43,7 +43,9 @@ brew update && brew upgrade --cask StarrHuang/agent-uasge-hourglass/agent-uasge-
 
 ## Connect a subscription
 
-Sign in to Codex CLI, open the signed-in Antigravity desktop app, or explicitly connect the Claude Code status line in the subscriptions panel. Antigravity reports shared model-group quota. Hourly token counts are available for local Codex sessions.
+Sign in to Codex CLI for hourly model usage, or connect Claude Code’s status line under Providers. For Antigravity, sign in to the official CLI and check `agy usage --json`. Hourglass verifies the Google signature and reads the shared weekly and five-hour limits for each model group. Older desktop builds are supported when the CLI is absent.
+
+When Gemini has quota to spare near reset, the menu shows the estimated balance or the current reading if history is limited. Under **Antigravity**, select an idle CLI conversation and confirm one review in that same conversation. Hourglass uses Plan mode and disables extra AI credits for this request. Opening the panel sends no prompt. Codex conversations are never forwarded.
 
 ## Credits and independence
 

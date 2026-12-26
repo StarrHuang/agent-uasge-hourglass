@@ -6,7 +6,7 @@ import ResetCore
         // This clock advances only when instructed, except for the wall-timer test below.
         let origin = Date()
         var clock = origin
-        var messages: [String] = []
+        var messages: [BankedRedemptionReceipt] = []
         var readbacks = 0
         let scheduler = BankedAutoRedeemer(now: { clock }, redeem: { account, scope, card in
             precondition(account == "test-account" && scope == "test-workspace")
@@ -30,7 +30,7 @@ import ResetCore
         scheduler.schedule()
         scheduler.schedule()
         try await settle()
-        precondition(readbacks == 1 && messages.count == 2 && messages.last == "已自动兑换重置卡。")
+        precondition(readbacks == 1 && messages.count == 2 && messages.last?.state == .reset)
         scheduler.update(scope: "test-workspace", snapshot: snapshot("used", 660))
         try await settle()
         precondition(messages.count == 2)
@@ -50,6 +50,23 @@ import ResetCore
         scheduler.update(scope: "test-workspace", snapshot: snapshot("expired", 300))
         try await settle()
         precondition(messages.count == 6)
+        precondition(messages.last?.messageKey(at: clock) == "重置卡已到期，未确认兑换成功。")
+        let saved = try JSONEncoder().encode(messages[1])
+        let restored = try JSONDecoder().decode(BankedRedemptionReceipt.self, from: saved)
+        precondition(restored.applied && restored == messages[1])
+        // A late ineligible first attempt gets one last check, not a tight retry loop.
+        scheduler.update(scope: "test-workspace", snapshot: snapshot("retry", 335))
+        try await settle()
+        precondition(messages.count == 8 && messages.last?.state == .ineligible)
+        clock = origin.addingTimeInterval(319)
+        scheduler.schedule()
+        try await settle()
+        precondition(messages.count == 8)
+        clock = origin.addingTimeInterval(320)
+        scheduler.schedule()
+        try await settle()
+        precondition(messages.count == 10 && messages.last?.state == .ineligible)
+        scheduler.update(scope: nil, snapshot: nil)
         var fired = 0
         let timer = BankedAutoRedeemer(redeem: { _,_,card in
             precondition(card.id == "timer")

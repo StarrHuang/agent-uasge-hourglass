@@ -1,15 +1,23 @@
 ## English
 
-In Banked resets, you can now turn on automatic redemption for your Codex account on this Mac. Hourglass attempts to redeem the specific card when it has 10 minutes left. If you wake the Mac or open Hourglass during that window, it checks immediately. Codex confirms whether the card and your current usage qualify.
+- Restore Antigravity quota charts with the Google-signed CLI. A manual refresh now updates the overview and history together.
+- See the pace needed to use remaining Gemini quota before reset. Select an idle CLI conversation to request one review after confirmation, with extra AI credits disabled.
+- When automatic redemption is enabled, the menu shows upcoming Codex card expiry. Check the last 24 hours’ result in Banked resets. Only a server-confirmed redemption triggers a success notification.
 
 ## 简体中文
 
-现在可以在「储备重置卡」中为这台 Mac 的当前 Codex 账户开启自动兑换。卡片剩余 10 分钟时，Hourglass 会尝试兑换该卡。在最后 10 分钟内唤醒 Mac 或启动应用，也会补查。兑换资格和结果由 Codex 确认。
+- 通过 Google 签名的 Antigravity CLI 恢复额度采样。手动刷新同步更新总览和曲线。
+- Gemini 临近重置仍有富余时，显示用完额度所需的速度。选定空闲 CLI 会话并确认后，可在原会话复核一次，关闭额外 AI 点数抵扣。
+- 菜单显示临期 Codex 储备卡。启用自动兑换后，最后 10 分钟检查，服务端确认后通知。最近一次结果可在储备卡面板查看 24 小时。
 
 ## 日本語
 
-この Mac の Codex アカウントごとに、リセットカードの自動引き換えを有効にできます。Hourglass は有効期限の10分前に対象のカードの引き換えを試みます。その間に Mac をスリープから復帰させるか、アプリを起動した場合も確認します。引き換えの可否は Codex が判定します。
+- Google 署名済みの Antigravity CLI から残量を取得します。手動更新で概要とグラフが一緒に更新されます。
+- Gemini のリセット前に余裕があるときは使い切るペースを表示します。待機中の CLI 会話を選んで確認すると、追加 AI クレジットを無効にして一度だけレビューを依頼できます。
+- Codex カードの期限をメニューに表示します。自動利用がオンの場合、期限前の 10 分間に確認します。サーバーの確定後に通知し、直近の結果を 24 時間表示します。
 
 ## 한국어
 
-이 Mac에서 사용하는 Codex 계정별로 리셋 카드 자동 사용을 켤 수 있습니다. 카드 만료 10분 전에 Hourglass가 해당 카드의 사용을 시도합니다. 마지막 10분 동안 Mac을 깨우거나 앱을 열어도 확인합니다. 사용 가능 여부와 처리 결과는 Codex에서 결정합니다.
+- Google 서명이 있는 Antigravity CLI로 한도를 다시 읽습니다. 수동 새로 고침으로 요약과 그래프가 함께 업데이트됩니다.
+- 초기화 전 Gemini 한도가 많이 남으면 모두 사용하는 데 필요한 속도를 표시합니다. 유휴 CLI 대화를 선택하고 확인하면 추가 AI 크레딧을 끈 상태로 한 번만 검토를 요청합니다.
+- Codex 카드 만료 시각을 메뉴에 표시합니다. 자동 사용을 켜면 만료 전 10분 동안 확인합니다. 서버 확인 후 알림을 보내고 최근 결과를 24시간 동안 표시합니다.

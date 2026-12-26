@@ -43,7 +43,9 @@ brew update && brew upgrade --cask StarrHuang/agent-uasge-hourglass/agent-uasge-
 
 ## 구독 연결
 
-Codex CLI에 로그인하거나 로그인한 Antigravity 데스크톱 앱을 실행하세요. Claude Code는 구독 화면에서 상태 표시줄을 직접 연결할 수 있습니다. Antigravity는 모델 그룹의 공유 한도를, 로컬 Codex 세션은 시간·모델별 토큰 수를 보여 줍니다.
+Codex CLI에 로그인하면 시간 및 모델별 토큰 수를 볼 수 있습니다. Claude Code는 제공업체 화면에서 상태 표시줄을 연결하세요. Antigravity는 공식 CLI에 로그인하고 `agy usage --json`을 확인하세요. Google 서명을 확인한 뒤 모델 그룹별 주간 및 5시간 한도를 읽습니다. CLI가 없으면 일부 이전 데스크톱 버전을 지원합니다.
+
+초기화 전 Gemini 한도가 많이 남을 경우 예상 잔량을 표시합니다. 기록이 부족하면 현재 잔량만 표시합니다. **Antigravity**에서 유휴 CLI 대화를 선택하고 확인하면 해당 대화에 검토를 한 번 요청합니다. 계획 모드를 사용하고 추가 AI 크레딧은 끕니다. 화면만 열면 요청이 전송되지 않으며 Codex 대화도 전달하지 않습니다.
 
 ## 크레딧 및 독립성
 

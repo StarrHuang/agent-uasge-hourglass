@@ -1,13 +1,37 @@
 import Foundation
 import ResetCore
 
+/// Local receipt for the last attempt. Keys are scoped to the signed-in account and workspace.
+struct BankedRedemptionReceipt: Codable, Equatable, Sendable {
+    enum State: String, Codable {
+        case checking, reset, alreadyRedeemed, ineligible, missing, unconfirmed
+    }
+    let state: State
+    let checkedAt: Date
+    let expiresAt: Date
+
+    var applied: Bool { state == .reset || state == .alreadyRedeemed }
+
+    func messageKey(at time: Date) -> String {
+        if !applied && time >= expiresAt { return "重置卡已到期，未确认兑换成功。" }
+        switch state {
+        case .checking: return "正在核对并兑换即将到期的重置卡…"
+        case .reset: return "已自动兑换重置卡。"
+        case .alreadyRedeemed: return "这张重置卡已兑换。"
+        case .ineligible: return "当前额度不符合兑换条件。"
+        case .missing: return "未找到可兑换的目标卡。"
+        case .unconfirmed: return "自动兑换未获确认。"
+        }
+    }
+}
+
 /// The timer follows the card's wall-clock deadline. A new account or opt-out cancels
 /// both a pending timer and any preflight running on the app-server connection.
 @MainActor
 final class BankedAutoRedeemer {
     typealias Redeem = @Sendable (String, String, BankedResetCard) throws -> CodexAppServerRedemptionOutcome
     private let redeem: Redeem
-    private let report: (String) -> Void
+    private let report: (BankedRedemptionReceipt) -> Void
     private let refresh: () -> Void
     private let now: () -> Date
     private var scope: String?
@@ -20,7 +44,7 @@ final class BankedAutoRedeemer {
 
     init(now: @escaping () -> Date = { .now },
          redeem: @escaping Redeem = { try CodexAppServerClient().redeemExpiringCard(accountKey: $0, scope: $1, card: $2) },
-         report: @escaping (String) -> Void, refresh: @escaping () -> Void) {
+         report: @escaping (BankedRedemptionReceipt) -> Void, refresh: @escaping () -> Void) {
         self.now = now
         self.redeem = redeem
         self.report = report
@@ -62,31 +86,29 @@ final class BankedAutoRedeemer {
         }
 
         let generation = self.generation
-        report("正在核对并兑换即将到期的重置卡…")
+        report(.init(state: .checking, checkedAt: time, expiresAt: card.expiresAt))
         let operation = Task.detached { [redeem] in try redeem(accountKey, scope, card) }
         self.operation = operation
         Task {
             let result = await operation.result
             guard generation == self.generation else { return }
             self.operation = nil
-            let retry = now().addingTimeInterval(60)
+            let finished = now()
+            let state: BankedRedemptionReceipt.State
             switch result {
-            case .success(.reset), .success(.alreadyRedeemed):
-                retryAfter[card.id] = card.expiresAt
-                if case .success(.reset) = result { report("已自动兑换重置卡。") }
-                else { report("这张重置卡已兑换。") }
-                refresh()
-            case .success(.nothingToReset):
-                retryAfter[card.id] = retry
-                report("当前额度不符合兑换条件，将在到期前重试。")
-            case .success(.noCredit), .success(.unavailable):
-                retryAfter[card.id] = retry
-                report("未找到可兑换的目标卡。")
-                refresh()
-            case .failure:
-                retryAfter[card.id] = retry
-                report("自动兑换未获确认，将在到期前重试。")
+            case .success(.reset): state = .reset
+            case .success(.alreadyRedeemed): state = .alreadyRedeemed
+            case .success(.nothingToReset): state = .ineligible
+            case .success(.noCredit), .success(.unavailable): state = .missing
+            case .failure: state = .unconfirmed
             }
+            let receipt = BankedRedemptionReceipt(state: state, checkedAt: finished, expiresAt: card.expiresAt)
+            // Leave a final check near expiry if opening the app late or a request timed out.
+            let secondsLeft = card.expiresAt.timeIntervalSince(finished)
+            let retryDelay = secondsLeft > 20 ? min(60, secondsLeft - 15) : 60
+            retryAfter[card.id] = receipt.applied ? card.expiresAt : finished.addingTimeInterval(retryDelay)
+            report(receipt)
+            if receipt.applied || state == .missing || state == .unconfirmed { refresh() }
             schedule()
         }
     }

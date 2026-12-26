@@ -20,8 +20,25 @@ final class AppModel: ObservableObject {
     @Published var bankedResets: BankedResetSnapshot?
     @Published var bankedError: String?
     @Published private(set) var redemptionScope: String?
-    @Published private var autoRedeemStatusKey: String?
-    var autoRedeemStatus: String? { autoRedeemStatusKey.map { L($0) } }
+    @Published private var receiptError: String?
+    @Published private var redemptionReceipt: BankedRedemptionReceipt?
+    var autoRedeemStatus: String? {
+        if let receiptError { return L(receiptError) }
+        guard let receipt = redemptionReceipt, now.timeIntervalSince(receipt.checkedAt) < 86400 else { return nil }
+        return SubscriptionReport.localStamp(receipt.checkedAt) + " · " + L(receipt.messageKey(at: now))
+    }
+    private func recordRedemption(_ receipt: BankedRedemptionReceipt) {
+        guard let preference = autoRedeemPreference, autoRedeemEnabled else { return }
+        receiptError = nil
+        redemptionReceipt = receipt
+        guard receipt.state != .checking else { return }
+        do {
+            UserDefaults.standard.set(try JSONEncoder().encode(receipt), forKey: preference + ".lastResult")
+        } catch { receiptError = "无法保存自动兑换记录。" }
+        if receipt.applied {
+            Task { await reminders.notifyRedemption(receipt) }
+        }
+    }
     private var autoRedeemPreference: String? {
         guard let redemptionScope, let accountKey = snapshot?.accountKey else { return nil }
         return "autoRedeemExpiringCard.v1." + accountKey + "." + redemptionScope
@@ -32,7 +49,7 @@ final class AppModel: ObservableObject {
         return UserDefaults.standard.bool(forKey: autoRedeemPreference)
     }
     private lazy var autoRedeemer = BankedAutoRedeemer(
-        report: { [weak self] in self?.autoRedeemStatusKey = $0 },
+        report: { [weak self] in self?.recordRedemption($0) },
         refresh: { [weak self] in self?.refreshAfterRedemption() })
     private var wakeObserver: AnyCancellable?
     private var redemptionReadbackPending = false
@@ -41,7 +58,7 @@ final class AppModel: ObservableObject {
         guard let autoRedeemPreference else { return }
         objectWillChange.send()
         UserDefaults.standard.set(enabled, forKey: autoRedeemPreference)
-        autoRedeemStatusKey = nil
+        redemptionReceipt = nil
         scheduleAutoRedeem()
     }
     private func scheduleAutoRedeem() {
@@ -76,6 +93,17 @@ final class AppModel: ObservableObject {
     private var antigravityScope: String?
     private let subscriptionHistory = SubscriptionHistory()
     let evening = EveningNotification()
+    let antigravityReview = AntigravityReview()
+    var geminiOpportunity: GeminiOpportunity? {
+        guard let antigravity else { return nil }
+        return GeminiOpportunity.evaluate(snapshot: antigravity, rows: currentSubscriptionRows, now: now)
+    }
+    var imminentCard: BankedResetCard? {
+        guard usableBankedCount > 0, let bankedResets else { return nil }
+        return bankedResets.cards.filter { (0...1800).contains($0.expiresAt.timeIntervalSince(now)) && $0.expiresAt > now }
+            .min(by: { $0.expiresAt < $1.expiresAt })
+    }
+    @Published private(set) var antigravityUsesCLI = false
     private var antigravitySession: String?
     private var antigravityLedger = AntigravityAlertLedger()
     private let tokenReader = LocalTokenUsageReader()
@@ -377,7 +405,7 @@ final class AppModel: ObservableObject {
         async let tokenRefresh: Void = refreshTokens()
         async let radarRefresh: Void = refreshRadarIfNeeded()
         async let claudeRefresh: Void = refreshClaude()
-        async let antigravityRefresh: Void = refreshAntigravity()
+        async let antigravityRefresh: Void = readAntigravity()
         var failureStage = L("额度读取失败")
         do {
             let usage = try await Task.detached { try CodexAppServerClient().fetchAccountUsage() }.value
@@ -386,11 +414,17 @@ final class AppModel: ObservableObject {
             if snapshot?.accountKey != live.accountKey || redemptionScope != usage.redemptionScope {
                 bankedResets = nil
                 bankedError = nil
-                autoRedeemStatusKey = nil
+                receiptError = nil
+                redemptionReceipt = nil
                 autoRedeemer.update(scope: nil, snapshot: nil)
             }
             redemptionScope = usage.redemptionScope
             snapshot = live
+            if redemptionReceipt == nil, let key = autoRedeemPreference,
+               let data = UserDefaults.standard.data(forKey: key + ".lastResult") {
+                do { redemptionReceipt = try JSONDecoder().decode(BankedRedemptionReceipt.self, from: data) }
+                catch { receiptError = "无法读取自动兑换记录。" }
+            }
             if !live.windows.contains(where: { $0.id == selectedWindowID }) {
                 selectedWindowID = live.windows.first(where: { $0.bucketID == "codex" && $0.durationMinutes == 10080 })?.id
                     ?? live.windows.first(where: { $0.bucketID == "codex" })?.id
@@ -449,6 +483,13 @@ final class AppModel: ObservableObject {
 
     /// 额度采样独立于 Codex 登录与刷新结果。
     func refreshAntigravity() async {
+        guard !antigravityLoading, !refreshing else { return }
+        await readAntigravity()
+        await updateSubscriptionReport()
+        now = Date()
+    }
+
+    private func readAntigravity() async {
         guard !antigravityLoading else { return }
         antigravityLoading = true
         defer { antigravityLoading = false }
@@ -459,6 +500,7 @@ final class AppModel: ObservableObject {
                 antigravitySession = reading.session
                 reminders.clearAntigravityAlert()
             }
+            antigravityUsesCLI = reading.session == AntigravityCLI.session
             antigravityScope = reading.accountScope
             antigravity = reading.snapshot
             antigravityError = nil
@@ -471,15 +513,13 @@ final class AppModel: ObservableObject {
             if submitted {
                 antigravityLedger = nextLedger
             }
-        } catch AntigravityClient.Failure.notRunning {
-            antigravity = nil
-            antigravityError = "请打开 Antigravity 桌面应用并登录。"
-            reminders.clearAntigravityAlert()
         } catch is CancellationError {
             return
         } catch {
             antigravity = nil
-            antigravityError = "无法读取 Antigravity 额度，请确认应用已登录后重试。"
+            antigravityScope = nil
+            antigravityUsesCLI = false
+            antigravityError = AntigravityClient.issue(error)
             reminders.clearAntigravityAlert()
         }
     }
@@ -515,7 +555,8 @@ final class AppModel: ObservableObject {
     /// Used only by deterministic presentation proofs; it does not read or write account settings or history files.
     func setPresentationProviders(claude: AntigravityQuotaSnapshot,
                                   antigravity: AntigravityQuotaSnapshot,
-                                  rows: [SubscriptionRow], series: [ProviderHistorySeries]) {
+                                  rows: [SubscriptionRow], series: [ProviderHistorySeries], usesCLI: Bool = false) {
+        antigravityUsesCLI = usesCLI
         self.claude = claude
         self.antigravity = antigravity
         subscriptionReport = SubscriptionReport(generatedAt: now, rows: rows)
@@ -580,7 +621,11 @@ final class AppModel: ObservableObject {
         }
         let report = SubscriptionReport(generatedAt: clock, rows: rows)
         subscriptionReport = report
-        if monitor != nil { await evening.schedule(report: report) }
+        if monitor != nil {
+            await evening.schedule(report: report)
+            let opportunity = antigravity.flatMap { GeminiOpportunity.evaluate(snapshot: $0, rows: rows, now: clock) }
+            await reminders.reconcileGemini(opportunity)
+        }
     }
 
     private func refreshRadarIfNeeded() async {

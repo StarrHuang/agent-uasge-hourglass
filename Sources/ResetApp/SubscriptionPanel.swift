@@ -98,6 +98,9 @@ struct SubscriptionPanel: View {
                         }.disabled(connecting)
                         if let connectionMessage { Text(connectionMessage).font(.caption).foregroundStyle(ink.secondary) }
                     }
+                    if provider == "Antigravity" {
+                        Button(L("查看模型组与空闲会话")) { model.page = "antigravity" }
+                    }
                     if provider == "Claude" || provider == "Antigravity" {
                         SubscriptionProfileSettings(provider: provider)
                     }

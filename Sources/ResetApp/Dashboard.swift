@@ -23,12 +23,7 @@ struct Dashboard: View {
                     if model.page == "radar" { radar }
                     else if model.page == "method" { methodology }
                     else if model.page == "subscriptions" {
-                        VStack(alignment: .leading, spacing: 16) {
-                            SubscriptionPanel(model: model, evening: model.evening)
-                            DisclosureGroup(L("Antigravity 额度与通知")) {
-                                AntigravityPanel(model: model).padding(.top, 10)
-                            }.font(.headline).tint(ink.accent).padding(16).card()
-                        }
+                        SubscriptionPanel(model: model, evening: model.evening)
                     }
                     else if model.page == "antigravity" { AntigravityPanel(model: model) }
                     else if model.page == "tokens" {
@@ -62,6 +57,7 @@ struct Dashboard: View {
             VStack(spacing: 7) {
                 nav("dashboard", L("额度驾驶舱"), "chart.xyaxis.line")
                 nav("subscriptions", L("提供方"), "square.stack.3d.up")
+                nav("antigravity", "Antigravity", "text.bubble")
                 nav("tokens", L("模型消耗"), "chart.bar.xaxis")
                 nav("radar", L("全局重置雷达"), "dot.radiowaves.left.and.right")
                 nav("settings", L("设置"), "gearshape")
@@ -259,7 +255,7 @@ struct Dashboard: View {
                                    actionTitle: model.refreshing ? L("读取中…") : L("刷新")) {
                         Task { await model.refresh() }
                     }
-                    connectionCard("Antigravity", detail: L("打开 Antigravity 桌面应用并登录，然后刷新。"),
+                    connectionCard("Antigravity", detail: L("请登录 Antigravity CLI 并刷新。"),
                                    actionTitle: model.antigravityLoading ? L("读取中…") : L("刷新")) {
                         Task { await model.refreshAntigravity() }
                     }

@@ -43,7 +43,9 @@ brew update && brew upgrade --cask StarrHuang/agent-uasge-hourglass/agent-uasge-
 
 ## 连接订阅
 
-按需登录 Codex CLI、打开已登录的 Antigravity 桌面端，或在订阅面板主动连接 Claude Code 状态栏。Antigravity 显示模型组共享额度，本机 Codex 会话另有分小时、分模型的 token 明细。
+登录 Codex CLI 可看分小时、分模型的 token 明细。Claude Code 可在「提供方」中连接状态栏。Antigravity 请先登录官方 CLI，运行 `agy usage --json` 确认有读数。应用验证 Google 签名后读取各模型组的周额度和 5 小时额度。未安装 CLI 时仍兼容部分旧版桌面端。
+
+Gemini 临近重置仍有富余时，菜单会提示预计余量。样本不足时只展示当前余量。在「Antigravity」中选择空闲 CLI 会话，确认后仅向原会话发送一次复核请求，使用计划模式并关闭额外 AI 点数抵扣。仅打开页面不会发送提示词，也不会转发 Codex 对话。
 
 ## 致谢与独立性
 
